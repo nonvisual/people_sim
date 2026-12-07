@@ -1,0 +1,156 @@
+# Agent instructions
+
+## Project purpose
+
+PeopleSim is a proof of concept for showing how a simulated audience might react
+to wording. Its current prototype targets German software developers and
+produces reaction maps, not forecasts of actual LinkedIn behavior.
+
+Do not present synthetic personas or model outputs as real people, validated
+customer research, or predictions of platform engagement. Keep uncertainty,
+source coverage, and known sampling bias visible.
+
+## Read these documents first
+
+Before making changes, read:
+
+1. `STATUS.md` for the verified current state, known problems, and next milestone.
+2. `DECISIONS.md` for choices that should not be silently reversed.
+3. `README.md` for current setup and run instructions.
+
+`reaction_engine.md`, `design.md`, and `system_design.md` contain product and
+architecture proposals. They are not proof that the described features or
+infrastructure exist. Where these documents conflict, do not assume either
+proposal has been implemented; record a decision before resolving the conflict.
+
+## Current stack and conventions
+
+- Python `>=3.12`; manage dependencies and commands with **uv**, not pip.
+- Dependencies are declared in `pyproject.toml` and pinned in `uv.lock`.
+- The current executable prototype is `reaction_panel_prototype.py`, in
+  Jupytext percent format, with the paired
+  `reaction_panel_prototype.ipynb` notebook.
+- Follow the README's Jupytext workflow when editing the prototype; keep the
+  Python source and notebook in sync.
+- Research, product, and architecture documents currently live at the project
+  root. Keep that organization unless a documented decision changes it.
+- Prefer small, explicit changes. Do not introduce a web framework, service,
+  database, queue, or new architecture merely because it appears in a proposal.
+- Use type hints and clear names for new Python modules. Keep data preparation
+  reproducible and document source, filters, and transformations.
+
+## Data handling
+
+- The Stack Overflow Germany Parquet file is respondent-level data. It is
+  excluded by `data/.gitignore` and must remain local; **never add it to Git,
+  upload it, or push it to the remote**.
+- Read `data/README.md` before using or deriving data. Use only fields needed
+  for the task and respect the source license and attribution requirements.
+- Do not add row-level source identifiers, direct quotes, or personal/sensitive
+  survey answers to persona cards or generated artifacts without a specific,
+  documented need and a review of privacy and reuse terms.
+- Treat the Stack Overflow sample as self-selected developer-survey data, not a
+  representative sample of German developers or LinkedIn users.
+- Do not imply that a person's exposure to a LinkedIn post is known. A simulated
+  reaction is conditional on the supplied stimulus, not on LinkedIn's feed or
+  ranking system.
+
+## Tests and verification
+
+There is no established automated test suite in the current project snapshot.
+Do not report tests as passing unless they were actually run.
+
+- Set up or refresh the environment with `uv sync`.
+- Run the current notebook with
+  `uv run jupyter lab reaction_panel_prototype.ipynb`. The first run may
+  download model weights; do not launch a full model run unless it is relevant
+  to the task.
+- Regenerate the notebook from its Python source with:
+  `uvx jupytext reaction_panel_prototype.py --to ipynb`
+- If automated tests are added, use pytest, declare any required development
+  dependency, and document the test command. Run the focused tests and the full
+  suite when practical.
+- For documentation-only changes, review links, paths, and consistency with
+  the inspected code and files.
+
+## Keep project records current
+
+Update the project records in the same change set as relevant work:
+
+- **`STATUS.md`**: update when implementation state, known breakages, or the
+  immediate next milestone changes. Keep it a concise snapshot, not a daily
+  journal.
+- **`DECISIONS.md`**: append a dated entry for a material product, data,
+  architecture, privacy, licensing, or methodology decision. State the
+  decision, rationale, alternatives considered, and consequences. Do not
+  silently rewrite or remove earlier decisions; supersede them with a new
+  entry.
+- **`AGENTS.md`**: update when the actual stack, repository conventions,
+  verification workflow, or agent-maintenance rules change.
+
+Do not modify `STATUS.md` just to restate unchanged status, and do not invent
+test results or completed work. If a change affects none of these records, say
+why no update was needed in the completion summary.
+
+## Git issue implementation workflow
+
+When asked to implement an issue from the configured Git hosting service:
+
+Use the project OpenCode command `/implement-issue <issue-number>` when
+available. Its build-agent coordinator must explicitly launch the
+`issue-planner` subagent before implementation and the separate `pr-reviewer`
+subagent after opening the pull request. If the command or either subagent is
+unavailable, report the limitation rather than silently skipping that stage.
+
+1. Retrieve the issue before changing code. Read its full description, acceptance
+   criteria, labels, comments, and relevant linked issues or documents. Confirm
+   the issue number and repository; do not guess if either is ambiguous.
+2. Read `STATUS.md` and `DECISIONS.md` and inspect the relevant code and tests.
+   Treat the issue as the requested outcome, but do not silently override
+   project decisions or represent proposed features as already implemented.
+   Surface conflicts or missing requirements before proceeding.
+3. Ask a plan agent to write an implementation plan before implementation
+   agents start. The plan must map each issue requirement to the proposed
+   changes and define concrete ways to prove it is implemented: verification
+   commands, expected results, and any needed artifacts or manual checks.
+   Include risks, relevant data/privacy safeguards, and documentation or project
+   record updates where applicable.
+4. Save the plan under `docs/implementation-plans/` as
+   `issue-<number>-<short-slug>.md` (create the directory if needed). Review it
+   for consistency with the issue, `STATUS.md`, `DECISIONS.md`, and the code.
+   Resolve material gaps before implementation. Keep the plan in the branch so
+   it is committed in the pull request.
+5. Once the plan is ready, assign implementation to one or more implementation
+   agents. Have them follow the plan, update relevant project records, and run
+   the planned checks. The coordinating agent must inspect the resulting diff
+   and actual verification results; agent claims alone are not proof.
+6. If implementation and checks succeed, push a feature branch and open a pull
+   request against the intended base branch. Do not push directly to the
+   default branch. Put the issue reference, plan link, requirement-to-proof
+   summary, commands and actual results, and any limitations in the pull
+   request description. Keep the plan and proof in the pull request; never
+   invent or imply a check passed if it was not run.
+7. After the pull request exists, ask a different, independent review agent to
+   review the issue, committed plan, proof in the pull request, and code diff.
+   The reviewer must not implement or modify the change. Have it post a review
+   comment on the pull request with an explicit **PASS** or **NOT PASS** verdict,
+   whether each issue requirement is met, whether the proof supports that
+   conclusion, and any findings with severity and file/line references. A
+   PASS requires no unresolved blocking findings and evidence for the
+   requirements; otherwise report NOT PASS.
+8. For a NOT PASS result or any blocking finding, address the findings, rerun
+   affected checks, update the pull request proof, and request a fresh
+   independent review. Do not describe the issue as complete while required
+   proof or review findings remain unresolved.
+
+If Git hosting access, credentials, a suitable agent, or required information
+is unavailable, stop at that boundary, explain what is blocked, and do not
+pretend the issue was retrieved, a pull request was opened, or a review was
+posted. Never push respondent-level data.
+
+## Git and remote operations
+
+The intended remote is `https://github.com/nonvisual/people_sim.git`. The
+working directory may not be a Git checkout. Inspect before using Git commands;
+do not initialize, clone over, commit, or push unless the user asks for that
+operation. Never push respondent-level data.

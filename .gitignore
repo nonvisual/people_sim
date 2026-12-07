@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.DS_Store
+.env
+.env.*
+!.env.example
+
+# Local survey inputs and respondent-level derivatives
+data/*.csv
+data/*.parquet
+data/local/
+data/generated/
