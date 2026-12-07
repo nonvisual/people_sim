@@ -2,7 +2,7 @@
 
 **Issue:** [#1 — Build the first evidence-grounded German LinkedIn developer population](https://github.com/nonvisual/people_sim/issues/1)
 **Repository:** `nonvisual/people_sim`
-**Planning status:** Plan approved; implementation is in progress. The source and schema have since been downloaded, hash-verified, and analyzed locally. Verified implementation evidence is recorded at the end of this plan.
+**Planning status:** Implementation and verification are complete in PR #2. This plan records the issue-grounded requirements and the proof used to verify them.
 
 ## Goal
 
@@ -95,7 +95,7 @@ summarized in the final proof section below.
 
 ## Readiness assessment
 
-**Implementation checks are complete in the prepared issue branch.** Source/schema and repository-boundary blockers have been resolved. The measured cohort, public aggregate report, local panel, tests, and focused A/B smoke test are verified. The plan and proof will be committed with the issue PR; the independent review verdict will be posted separately on that PR.
+**Implementation checks are complete in PR #2.** Source/schema and repository-boundary blockers have been resolved. The measured cohort, public aggregate report, local panel, tests, and focused A/B smoke test are verified. An independent reviewer returned PASS; its comment is being posted by the coordinator because the reviewer lacked GitHub write access.
 
 ## Verified proof recorded
 
@@ -129,6 +129,7 @@ summarized in the final proof section below.
   check; the full notebook timing cells were not run.
 - This GitHub repository was initially empty. Baseline `5846653` is now on
   `main`; the issue implementation is on
-  `feat/issue-1-evidence-grounded-population`. The issue PR will contain this
-  plan and the proof summary; the independent review comment is a separate PR
-  record.
+  `feat/issue-1-evidence-grounded-population`. PR #2 contains this plan and
+  proof summary. The independent reviewer returned PASS; its review
+  comment is a separate PR record and is being posted by the coordinator after
+  the reviewer encountered a GitHub 401 write-access error.
