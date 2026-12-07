@@ -6,15 +6,17 @@
 #
 # What this notebook implements:
 # - **Strands Decider 2B** (`strands-decider-2B-hobson-v21`) on Apple Silicon — one forward
-#   pass per member, no text generation
+#   pass per member; the reaction model does not generate text
 # - One **question battery** per member: `choice` (gut reaction), `noul` (would engage),
 #   `score` (intensity)
-# - A hand-written **10-member panel** (German developer audience — the flagship panel from
-#   the doc, at toy scale)
+# - A **10-member local panel** sampled reproducibly from the pinned 2026
+#   Stack Overflow survey cohort (Germany, developer role, positive professional
+#   experience, and reported LinkedIn use for technology-related purposes)
 # - **A/B delta map** between two wordings of the same announcement
 #
-# What it deliberately does NOT implement (see last cell): anchors, panel extraction,
-# verbatim LLM voices, calibration. Outputs are **reaction maps, not behavior predictions**.
+# The respondent-level source and sampled panel stay local and are excluded from Git.
+# The panel is self-selected survey data, not a representative LinkedIn audience.
+# Outputs are **reaction maps, not behavior predictions**.
 
 # %% [markdown]
 # ## Setup — chart style and the decider engine
@@ -88,119 +90,19 @@ engine.ask(
 print(f"warm-up battery in {time.time() - t0:.1f}s")
 
 # %% [markdown]
-# ## The panel — 10 members
+# ## The panel — 10 locally generated members
 #
-# Hand-written persona cards in the shape the real product would extract from corpora:
-# who they are, what they read, what sets them off. **Grounding grade: D** — this is a
-# mental model typed by hand, not extracted from an owned corpus. In the real product
-# these cards come with source snippets and anchor scores; here they are honest fictions.
+# This panel is sampled from the pinned 2026 public results using the documented filters.
+# Run `uv run python population_builder.py --write-panel` first. The resulting
+# respondent-level panel is local-only; its profiles are not committed.
 #
-# The audience: German developers reading a product announcement (the flagship panel
-# from the design doc, scaled down to toy size).
+# Only directly reported role and a derived coarse work-experience band are included.
+# Unknown attitudes, motivations, and feed exposure are not invented.
 
 # %%
-PANEL = [
-    {
-        "name": "Marek",
-        "archetype": "The Skeptic",
-        "card": (
-            "Senior backend engineer, 15 years in, Rust and Postgres at a logistics company. "
-            "Has survived every hype cycle: SOA, microservices, blockchain, no-code. Default "
-            "assumption: marketing lies until proven otherwise. Notices weasel words like "
-            "AI-powered and revolutionary. Respects benchmarks, source code, and admissions "
-            "of trade-offs. Comments mainly to debunk."
-        ),
-    },
-    {
-        "name": "Jonas",
-        "archetype": "The Pragmatist",
-        "card": (
-            "Mid-career full-stack developer at a mid-size SaaS, TypeScript and Python. Ships "
-            "features, evangelizes nothing. Picks boring technology his colleagues already know. "
-            "Mild FOMO, no time to chase tools. Reads changelogs, not launch posts. Tries "
-            "something new only if it kills a recurring chore."
-        ),
-    },
-    {
-        "name": "Elif",
-        "archetype": "The Platform Builder",
-        "card": (
-            "Platform engineer who runs the CI and watches the cloud budget. Allergic to "
-            "per-seat pricing that ignores usage. Cares about reliability, on-prem options, "
-            "vendor lock-in, exit paths. Slow to trust a new vendor; reads the security page "
-            "before the features page."
-        ),
-    },
-    {
-        "name": "Lena",
-        "archetype": "The Student",
-        "card": (
-            "CS masters student writing a thesis on LLM evaluation. Genuinely excited by new "
-            "models and papers; tries everything for a weekend and posts about it. Student "
-            "budget: loves free tiers and academic licenses. Slightly allergic to enterprise "
-            "sales language."
-        ),
-    },
-    {
-        "name": "Tobias",
-        "archetype": "The Consultant",
-        "card": (
-            "Freelance consultant writing AI-transformation decks for Mittelstand clients. "
-            "Lives on LinkedIn. Likes roadmaps, reference customers, and the phrase "
-            "enterprise-ready. Wants something he can put on a slide without being laughed "
-            "at. Unbothered by buzzwords; bothered by missing enterprise features."
-        ),
-    },
-    {
-        "name": "Ines",
-        "archetype": "The Indie Hacker",
-        "card": (
-            "Solo founder, bootstrapped, ships small products for euro-denominated revenue. "
-            "Hates subscriptions, especially per-seat. Loves one-time pricing, local-first "
-            "tools, and no-telemetry defaults. Buys tools that compound; refuses tools that "
-            "rent."
-        ),
-    },
-    {
-        "name": "Kwame",
-        "archetype": "The OSS Maintainer",
-        "card": (
-            "Maintains a 4k-star data library on evenings and weekends. Deep suspicion of "
-            "open-core: the useful part is always the paid part. Reads the LICENSE before "
-            "the README. Watches whether free tiers are real or demos. Publicly calls out "
-            "rug-pulls."
-        ),
-    },
-    {
-        "name": "Sandra",
-        "archetype": "The Engineering Manager",
-        "card": (
-            "Engineering manager of two squads, 14 people. Meets anything new with: what does "
-            "it cost, does it need a security review, does data leave the EU, who maintains "
-            "it when the vendor disappears. Reads announcements risk-first. Wants the boring "
-            "version with numbers in it."
-        ),
-    },
-    {
-        "name": "Dmitri",
-        "archetype": "The Data Engineer",
-        "card": (
-            "Data engineer building pipelines. Hates AI-powered as a description of an LLM "
-            "API call somewhere. Wants architecture diagrams and benchmark methodology. "
-            " distrusts vendor-run evals. Comments rarely, but precisely."
-        ),
-    },
-    {
-        "name": "Chris",
-        "archetype": "The Burned Out",
-        "card": (
-            "Nine years in, recently off a failed project, quietly job-hunting. Reads "
-            "announcements with tired cynicism: another thing I will be asked to migrate to. "
-            "Answers enthusiasm with sarcasm. Energy left for genuine time-savers; none for "
-            "rebrands."
-        ),
-    },
-]
+from population_builder import load_panel, run_ab_with_fixed_panel
+
+PANEL = load_panel()
 
 pd.DataFrame(PANEL)[["name", "archetype"]]
 
@@ -243,10 +145,13 @@ def battery():
 
 def render_state(member: dict, stimulus: str) -> str:
     return (
-        f"PERSONA: {member['card']}\n\n"
-        f"You are this person, scrolling a developer news feed. You see this post:\n\n"
+        f"SYNTHETIC SURVEY PROFILE: {member['card']}\n\n"
+        "Use only the stated survey attributes. Do not infer unstated traits, "
+        "attitudes, motivations, or biography. This is a hypothetical reaction "
+        "conditional on the supplied text, not an actual person's behavior or "
+        "knowledge of feed exposure. You see this post:\n\n"
         f"---\n{stimulus}\n---\n\n"
-        f"Answer as this person would, on gut reaction."
+        "Choose a hypothetical reaction using only the supplied attributes."
     )
 
 
@@ -341,8 +246,12 @@ STIMULUS_B = (
     " cheating.\n\nLet's revolutionize how we optimize! "
 )
 
-df_a = run_test(STIMULUS_A)
-df_b = run_test(STIMULUS_B)
+df_a, df_b = run_ab_with_fixed_panel(
+    run_test,
+    STIMULUS_A,
+    STIMULUS_B,
+    PANEL,
+)
 
 cols = ["member", "archetype", "reaction", "engage", "intensity", "confidence"]
 display(df_a[cols])
@@ -361,7 +270,7 @@ display(df_b[cols])
 # When confidence is low, hardened counts can look unanimous (10/10 the same reaction)
 # while the expected shares stay spread — the unanimity is an artifact of the argmax,
 # not a property of the panel. The heatmap below shows the full per-member surface.
-# (Reaction map, not a behavior prediction; grade-D panel.)
+# (Exploratory reaction map; not a behavior prediction or validated audience result.)
 
 # %%
 probs = [f"p_{r}" for r in REACTIONS]
@@ -577,8 +486,9 @@ except ImportError:
 #
 # - **Anchors** — no (stimulus → known reaction) pairs, no Brier scoring, no breakage
 #   warnings when a persona is edited. This panel cannot be wrong in a detectable way yet.
-# - **Grounding** — grade-D personas typed by hand; no corpus extraction, no source
-#   snippets, no reweighting to marginals.
+# - **Grounding limits** — profiles use selected survey attributes, but the
+#   self-selected survey is not representative and supplies no reaction truth or
+#   reweighting to a German developer population.
 # - **Verbatims** — no LLM speaks for extreme members.
 # - **Scale** — 10 members; the cost model says 500–2,000 is the real tier and still
 #   seconds-fast locally.

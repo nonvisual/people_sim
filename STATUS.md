@@ -4,46 +4,53 @@
 
 ## Product
 
-PeopleSim is exploring a proof of concept that compares wording using reaction
-maps from simulated audience members. The current audience direction is German
-software developers who may use LinkedIn. The simulation does not know who
-would actually see a post in a LinkedIn feed.
+PeopleSim is an exploratory proof of concept that compares wording using
+reaction maps from simulated audience members. The current panel is a
+self-selected Stack Overflow 2026 survey cohort of German respondents with a
+developer role, positive professional work experience, and reported
+technology-related LinkedIn use in the past year. It does not know who would
+see a post in a LinkedIn feed and does not predict actual engagement.
 
 ## Working locally
 
-- A local 10-member panel prototype exists in
-  `reaction_panel_prototype.py` and `reaction_panel_prototype.ipynb`.
-- It uses Strands Decider 2B and a fixed question battery for gut reaction,
-  engagement intent, and intensity; it can compare two wordings.
-- The ten personas are hand-written fictional profiles. They are explicitly
-  unvalidated and do not come from respondent-level source data.
-- `data/stack_overflow_survey_2022_germany.parquet` is a local-only dataset
-  containing 5,395 Germany-filtered responses and 79 columns. Its source,
-  processing, license, checksum, and handling notes are in `data/README.md`.
-  The file is excluded by `data/.gitignore` and must not be committed or
-  uploaded.
-- Python dependencies are managed by uv. See `README.md` for setup and notebook
-  instructions.
+- `population_builder.py` validates the pinned 2026 response CSV and schema,
+  reports aggregate filter counts and missingness, and can write a fixed-seed
+  10-member panel to `data/generated/panel_2026.json`.
+- The measured cohort is 153 rows after sequential counts of 30,903 published
+  valid responses, 1,983 Germany, 1,135 developer-role responses, 1,114 with
+  positive professional experience, and 153 with LinkedIn selected for
+  technology-related use. The official CSV has no row-level validity flag; the
+  builder uses the official published valid-response export.
+- The source CSV, schema, and generated respondent-level panel are local-only
+  and ignored by Git. Provenance, aggregate counts, filters, and privacy notes
+  are in `data/README.md` and `data/population_2026_summary.json`.
+- The notebook loads the local panel once and uses the same members for both
+  A/B variants. Reaction categories and battery remain unchanged. The notebook
+  was regenerated from its Jupytext source, and a focused 10-member A/B smoke
+  test passed on the local Strands Decider. The full notebook timing run was
+  not run.
+- Aggregate descriptions, when requested, use a pinned local Ollama model and
+  only order a closed set of aggregate claim IDs. Model prose is not used as
+  population evidence; panel cards are deterministic templates.
+- `uv run pytest -q` runs the data-free test suite. Python dependencies are
+  managed by uv.
 
 ## Not implemented or established
 
-- No automated audience/persona construction pipeline.
-- No empirical anchors comparing simulated reactions with reactions from the
+- No empirical anchors compare simulated reactions with reactions from the
   intended LinkedIn developer audience.
-- No evidence that the current panel is representative of LinkedIn users,
-  German developers generally, or the people who would see a particular post.
-- No web application, hosted API, database, or deployment pipeline is present
-  in the inspected project snapshot.
-- No automated test suite was found.
-- `design.md` and `system_design.md` describe proposals with differing
-  assumptions; neither should be treated as the implemented architecture.
+- The survey cohort is not representative of LinkedIn users, German developers
+  generally, or people exposed to a particular post.
+- The survey measures reported platform use, not feed exposure or reactions to
+  the prototype stimuli. Any simulated reaction remains conditional on the
+  supplied text and stated profile attributes.
+- No web application, hosted API, database, or deployment pipeline is present.
+- `design.md` and `system_design.md` remain proposals, not evidence of
+  implemented infrastructure.
 
 ## Immediate next milestone
 
-Replace the hand-written 10-member panel with a small, reproducible,
-survey-grounded German developer panel using only justified fields from the
-local Stack Overflow 2022 data. Document the selection method, source
-limitations, and panel version; keep the source Parquet local. Do not claim
-LinkedIn-specific representativeness or reaction accuracy. Keep this milestone
-local and exploratory until a separate decision authorizes broader
-implementation.
+Establish empirical anchors with consenting members of the intended audience
+and evaluate the simulated reaction maps against those observations before
+making any accuracy claims. Keep the current panel exploratory and preserve the
+survey’s sampling, source-year, and platform-use limitations.

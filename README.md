@@ -5,10 +5,17 @@ simulated population, powered by a local System 1 decision model.
 
 ## Prototype 1 — 10-member panel (`reaction_panel_prototype.ipynb`)
 
-A Jupyter notebook that polls a hand-written 10-person panel (German developer
-audience, grounding grade D) on any text, using
+A Jupyter notebook that polls a locally generated 10-member panel for a
+German LinkedIn-using developer cohort on any text, using
 [Strands Decider 2B](https://huggingface.co/StrandsAgents/strands-decider-2B-hobson-v21)
-locally on Apple Silicon. One forward pass per member; no text generation.
+locally on Apple Silicon. One forward pass per member; the reaction model does
+not generate text.
+
+The panel is an exploratory, reproducible sample from the Stack Overflow
+Developer Survey 2026 of respondents reporting residence in Germany, a
+developer role, positive professional experience, and LinkedIn use for
+technology-related purposes in the past year. It is not a representative
+LinkedIn audience or a prediction of actual behavior or feed exposure.
 
 Outputs:
 
@@ -21,8 +28,16 @@ Outputs:
 
 ```bash
 uv sync
+uv run python population_builder.py --render-archetypes --write-panel
 uv run jupyter lab reaction_panel_prototype.ipynb
 ```
+
+Before building the panel, download the official 2026 CSV and schema and verify
+their pinned SHA-256 values using the commands in `data/README.md`. The raw
+survey files and generated row-level panel stay local and are git-ignored.
+`--render-archetypes` uses the pinned local Ollama model; see `data/README.md`
+for setup. The builder emits only aggregate counts and writes the panel to
+`data/generated/panel_2026.json`.
 
 First execution downloads the model weights (~4 GB) from Hugging Face; the
 engine then loads on `mps` in a few seconds. Measured on an M4 Max (sequential
@@ -36,6 +51,20 @@ The timing section in the notebook has the full breakdown.
 - `reaction_panel_prototype.py` — notebook source (jupytext percent format);
   edit this and regenerate the notebook with
   `uvx jupytext reaction_panel_prototype.py --to ipynb`
+- `population_builder.py` — validates the pinned source, reports aggregate
+  cohort counts, and generates the local-only panel
+- `data/README.md` — 2026 and 2022 source provenance, filters, licensing, and
+  privacy handling
+
+## Tests
+
+Run the data-free unit suite with:
+
+```bash
+uv run pytest -q
+```
+
+Tests use synthetic records and do not require the survey files or local models.
 
 ## Project records
 

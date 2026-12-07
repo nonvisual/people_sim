@@ -1,0 +1,161 @@
+{
+  "aggregate_descriptions": {
+    "groups": [
+      {
+        "count": 28,
+        "description": "Reported professional work experience is in the 0–5 years band. This group contains 28 eligible survey responses. Eligible respondents report living in Germany, a developer role, positive professional work experience, and LinkedIn use for technology-related purposes in the past year.",
+        "experience_band": "0–5 years",
+        "field_provenance": {
+          "count": "observed",
+          "description": "generated",
+          "experience_band": "derived"
+        }
+      },
+      {
+        "count": 37,
+        "description": "Reported professional work experience is in the >5–10 years band. This group contains 37 eligible survey responses. Eligible respondents report living in Germany, a developer role, positive professional work experience, and LinkedIn use for technology-related purposes in the past year.",
+        "experience_band": ">5–10 years",
+        "field_provenance": {
+          "count": "observed",
+          "description": "generated",
+          "experience_band": "derived"
+        }
+      },
+      {
+        "count": 88,
+        "description": "Reported professional work experience is in the >10 years band. This group contains 88 eligible survey responses. Eligible respondents report living in Germany, a developer role, positive professional work experience, and LinkedIn use for technology-related purposes in the past year.",
+        "experience_band": ">10 years",
+        "field_provenance": {
+          "count": "observed",
+          "description": "generated",
+          "experience_band": "derived"
+        }
+      }
+    ],
+    "method": "offline_llm_orders_fixed_aggregate_claims",
+    "model": "qwen3:4b-instruct-2507-q4_K_M",
+    "model_digest": "sha256:0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0",
+    "prompt_version": "aggregate-claim-order-v1",
+    "validation": "all approved claims used exactly once; no free-form model text"
+  },
+  "cohort_rule": {
+    "country": "Country == 'Germany'",
+    "developer_role": "Role begins with 'Developer,'; Role asks for current role or the role held for the most time in the past year.",
+    "employment_status": "Employment status is not a filter. This retains eligible contractors/freelancers and recently working developers where their Role and positive WorkExp answers support eligibility.",
+    "missing_value_tokens": [
+      "",
+      "NA"
+    ],
+    "platform_use": "CommPlatHaveWorkedWith includes 'LinkedIn'; the instrument asks which platforms were used considerably or consistently for technology-related content or purposes in the past year.",
+    "professional_experience": "WorkExp is a parseable, finite number greater than zero; this requires positive self-reported professional work experience."
+  },
+  "cohort_size": 153,
+  "filter_steps": [
+    {
+      "excluded": 28920,
+      "filter": "Country == Germany",
+      "included": 1983
+    },
+    {
+      "excluded": 848,
+      "filter": "Role begins with 'Developer,'",
+      "included": 1135
+    },
+    {
+      "excluded": 21,
+      "filter": "WorkExp is finite and greater than zero",
+      "included": 1114
+    },
+    {
+      "excluded": 961,
+      "filter": "LinkedIn selected for past-year technology-related use",
+      "included": 153
+    }
+  ],
+  "limitations": [
+    "The survey is self-selected and does not represent all German developers.",
+    "Platform use is self-reported and does not establish LinkedIn feed exposure.",
+    "The survey contains no reactions to the supplied prototype stimuli.",
+    "Outputs are exploratory synthetic reaction maps, not behavior predictions."
+  ],
+  "missingness": {
+    "denominator": 30903,
+    "fields": {
+      "CommPlatHaveWorkedWith": {
+        "missing": 20237,
+        "nonmissing": 10666
+      },
+      "Country": {
+        "missing": 9533,
+        "nonmissing": 21370
+      },
+      "Role": {
+        "missing": 5136,
+        "nonmissing": 25767
+      },
+      "WorkExp": {
+        "missing": 6296,
+        "nonmissing": 24607
+      }
+    },
+    "token_rule": "blank or literal NA is missing"
+  },
+  "public_cell_suppression": {
+    "experience_bands": [
+      {
+        "count": 28,
+        "experience_band": "0–5 years",
+        "field_provenance": {
+          "count": "observed",
+          "experience_band": "derived"
+        },
+        "status": "reported"
+      },
+      {
+        "count": 37,
+        "experience_band": ">5–10 years",
+        "field_provenance": {
+          "count": "observed",
+          "experience_band": "derived"
+        },
+        "status": "reported"
+      },
+      {
+        "count": 88,
+        "experience_band": ">10 years",
+        "field_provenance": {
+          "count": "observed",
+          "experience_band": "derived"
+        },
+        "status": "reported"
+      }
+    ],
+    "minimum_cell_size": 10,
+    "note": "These are unweighted counts within a self-selected survey sample, not population prevalence estimates."
+  },
+  "report_version": "2026.1",
+  "source": {
+    "archive_commit": "9dd5c163b7ec09ce5503f711c37a99dbd80ff3c7",
+    "attribution": "Stack Overflow Developer Survey, Stack Exchange Inc.",
+    "file": "survey_results_public.csv",
+    "license": "ODbL 1.0; individual contents DbCL 1.0",
+    "methodology_url": "https://survey.stackoverflow.co/2026/methodology",
+    "official_methodology_not_marked_valid_rows": 8363,
+    "official_methodology_recorded_rows": 39266,
+    "official_methodology_valid_rows": 30903,
+    "published_valid_rows": 30903,
+    "publisher": "Stack Exchange / Stack Overflow",
+    "question_bank_commit": "aabbed8cbfd57ca83bddb5d401d15962041fa6a6",
+    "question_bank_url": "https://github.com/StackExchange/Survey/tree/aabbed8cbfd57ca83bddb5d401d15962041fa6a6/questions",
+    "schema_file": "survey_results_schema.csv",
+    "schema_sha256": "0892967cacdac5cdd1a7668de6f5edd8947bcc0ab204b7ec3e2d81084eb00b63",
+    "schema_size_bytes": 93937,
+    "schema_url": "https://github.com/StackExchange/Survey/blob/9dd5c163b7ec09ce5503f711c37a99dbd80ff3c7/packages/archive/2026/survey_results_schema.csv",
+    "sha256": "ad520b4d5d71f240141e63f0d6f81a3b1898cbdc69efe9ea985496533b15fc2c",
+    "size_bytes": 122407316,
+    "source_rows": 30903,
+    "url": "https://github.com/StackExchange/Survey/blob/9dd5c163b7ec09ce5503f711c37a99dbd80ff3c7/packages/archive/2026/survey_results_public.csv",
+    "validity_flag_column_present": false,
+    "validity_note": "The official public results CSV is the published valid-response export. Its schema has no row-level valid_response flag, so the pipeline uses the pinned official export and does not recreate validity screening on withheld invalid responses."
+  }
+}

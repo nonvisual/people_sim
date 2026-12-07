@@ -44,8 +44,14 @@ proposal has been implemented; record a decision before resolving the conflict.
 - The Stack Overflow Germany Parquet file is respondent-level data. It is
   excluded by `data/.gitignore` and must remain local; **never add it to Git,
   upload it, or push it to the remote**.
-- Read `data/README.md` before using or deriving data. Use only fields needed
-  for the task and respect the source license and attribution requirements.
+- The Stack Overflow Developer Survey 2026 response CSV and schema, any
+  row-level extracts, and the sampled panel under `data/generated/` are also
+  local-only and ignored by Git. Never commit, upload, or push them.
+- Before deriving or regenerating the 2026 panel, read `data/README.md` and
+  verify the pinned source and schema checksums with `population_builder.py`.
+  Use only its explicit field allowlist and documented cohort filters.
+- Read `data/README.md` before using or deriving any data. Use only fields
+  needed for the task and respect the source license and attribution terms.
 - Do not add row-level source identifiers, direct quotes, or personal/sensitive
   survey answers to persona cards or generated artifacts without a specific,
   documented need and a review of privacy and reuse terms.
@@ -57,19 +63,26 @@ proposal has been implemented; record a decision before resolving the conflict.
 
 ## Tests and verification
 
-There is no established automated test suite in the current project snapshot.
-Do not report tests as passing unless they were actually run.
+The project has a data-free pytest suite under `tests/`. Do not report tests as
+passing unless they were actually run.
 
 - Set up or refresh the environment with `uv sync`.
+- Run the automated suite with `uv run pytest -q`. Tests use synthetic data and
+  do not need the survey files or local model.
+- Regenerate the aggregate report and local 10-member panel, when relevant,
+  with `uv run python population_builder.py --render-archetypes --write-panel`.
+  This requires the checksum-verified local source and schema, the pinned local
+  Ollama model, and a running `ollama serve`; raw inputs and the generated panel
+  remain untracked.
 - Run the current notebook with
   `uv run jupyter lab reaction_panel_prototype.ipynb`. The first run may
   download model weights; do not launch a full model run unless it is relevant
   to the task.
 - Regenerate the notebook from its Python source with:
   `uvx jupytext reaction_panel_prototype.py --to ipynb`
-- If automated tests are added, use pytest, declare any required development
-  dependency, and document the test command. Run the focused tests and the full
-  suite when practical.
+- Keep tests data-free with synthetic fixtures; declare required development
+  dependencies with uv and document the test command. Run focused tests and the
+  full suite when practical.
 - For documentation-only changes, review links, paths, and consistency with
   the inspected code and files.
 
