@@ -52,22 +52,29 @@ Local panel audit:
 members=10 seed=2026 contains_source_identifier_key=False
 ```
 
+The read-only `--stdout-only` mode was also run with the pinned local source and
+schema; it made no repository file changes and reported:
+
+```text
+source_rows=30903 published_valid_rows=30903 cohort_size=153 steps=[1983, 1135, 1114, 153]
+```
+
 ## Test and integration checks
 
 ```text
 $ uv run pytest -q
 .............                                                            [100%]
-13 passed in 0.09s
+14 passed in 0.09s
 
 $ uv lock --check
-Resolved 173 packages in 0.56ms
+Resolved 181 packages in 0.64ms
 
 $ uv run python -m py_compile population_builder.py tests/test_population_builder.py
 <exit code 0; no output>
 
-$ uvx jupytext reaction_panel_prototype.py --to ipynb
+$ uvx jupytext --to ipynb --update reaction_panel_prototype.py
 [jupytext] Reading reaction_panel_prototype.py in format py
-[jupytext] Writing reaction_panel_prototype.ipynb (destination file replaced [use --update to preserve cell outputs and ids])
+[jupytext] Unchanged reaction_panel_prototype.ipynb
 ```
 
 Focused local Strands Decider A/B smoke test:
@@ -95,3 +102,35 @@ data/population_2026_summary.json
 
 The GitHub PR changed-file list contains no source CSV/schema, Parquet, local
 panel, row-level extracts, or respondent identifiers.
+
+## Formatting, lint, and pre-commit
+
+The dev environment includes pinned Ruff and pre-commit dependencies. Install
+the Git hook with `uv run pre-commit install`.
+
+```text
+$ uv run ruff check .
+All checks passed!
+
+$ uv run ruff format --check .
+16 files already formatted
+
+$ uv run pre-commit install
+pre-commit installed at .git/hooks/pre-commit
+
+$ uv run pre-commit validate-config
+<exit code 0; no output>
+
+$ uv run pre-commit run --all-files
+trim trailing whitespace.................................................Passed
+fix end of files.........................................................Passed
+check yaml...............................................................Passed
+check toml...............................................................Passed
+check json...............................................................Passed
+check for merge conflicts................................................Passed
+check for added large files..............................................Passed
+detect private key.......................................................Passed
+ruff (legacy alias)......................................................Passed
+ruff format..............................................................Passed
+pytest...................................................................Passed
+```

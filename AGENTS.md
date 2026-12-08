@@ -69,6 +69,11 @@ passing unless they were actually run.
 - Set up or refresh the environment with `uv sync`.
 - Run the automated suite with `uv run pytest -q`. Tests use synthetic data and
   do not need the survey files or local model.
+- Run `uv run pre-commit run --all-files` before delivery. The pinned hooks
+  include Ruff lint/format, file-hygiene checks, and pytest; install them for
+  future commits with `uv run pre-commit install`.
+- For focused Python checks, use `uv run ruff check .` and
+  `uv run ruff format --check .`.
 - Regenerate the aggregate report and local 10-member panel, when relevant,
   with `uv run python population_builder.py --render-archetypes --write-panel`.
   This requires the checksum-verified local source and schema, the pinned local
@@ -91,13 +96,14 @@ passing unless they were actually run.
 Update the project records in the same change set as relevant work:
 
 - **`STATUS.md`**: update when implementation state, known breakages, or the
-  immediate next milestone changes. Keep it a concise snapshot, not a daily
-  journal.
+  immediate next milestone changes. Keep it very concise (about 10–15 lines):
+  current state, key limitations, and next milestone only.
 - **`DECISIONS.md`**: append a dated entry for a material product, data,
-  architecture, privacy, licensing, or methodology decision. State the
-  decision, rationale, alternatives considered, and consequences. Do not
-  silently rewrite or remove earlier decisions; supersede them with a new
-  entry.
+  architecture, privacy, licensing, or methodology decision. Keep entries
+  brief (usually under 20 lines), covering the decision, rationale,
+  alternatives, and consequences. Put detailed methods, counts, and proof in
+  the relevant project documentation or implementation plan. Do not silently
+  rewrite or remove earlier decisions; supersede them with a new entry.
 - **`AGENTS.md`**: update when the actual stack, repository conventions,
   verification workflow, or agent-maintenance rules change.
 
@@ -145,21 +151,26 @@ unavailable, report the limitation rather than silently skipping that stage.
    invent or imply a check passed if it was not run.
 7. After the pull request exists, ask a different, independent review agent to
    review the issue, committed plan, proof in the pull request, and code diff.
-   The reviewer must not implement or modify the change. Have it post a review
-   comment on the pull request with an explicit **PASS** or **NOT PASS** verdict,
-   whether each issue requirement is met, whether the proof supports that
-   conclusion, and any findings with severity and file/line references. A
-   PASS requires no unresolved blocking findings and evidence for the
-   requirements; otherwise report NOT PASS.
+   The reviewer must not implement or modify the change. Give it only the
+   narrowly scoped verification commands in
+   `.opencode/agents/pr-reviewer.md`; it should run data-free tests and
+   read-only checks when available, and report when local data, hardware, or
+   credentials prevent a check. Have it post a PR comment with an explicit
+   **PASS** or **NOT PASS** verdict, requirement-by-requirement results, proof
+   sufficiency, and findings with severity and file/line references. A PASS
+   requires no unresolved blocking findings and evidence for the requirements.
 8. For a NOT PASS result or any blocking finding, address the findings, rerun
    affected checks, update the pull request proof, and request a fresh
    independent review. Do not describe the issue as complete while required
    proof or review findings remain unresolved.
 
 If Git hosting access, credentials, a suitable agent, or required information
-is unavailable, stop at that boundary, explain what is blocked, and do not
-pretend the issue was retrieved, a pull request was opened, or a review was
-posted. Never push respondent-level data.
+is unavailable, stop at that boundary and explain what is blocked. If the
+independent reviewer can produce its review but cannot post because its
+subagent session lacks GitHub write access, the coordinator may post that exact
+review text using its own authenticated integration, clearly stating that the
+coordinator posted on the reviewer’s behalf. Never claim the reviewer posted
+it directly. If neither can post, say so. Never push respondent-level data.
 
 ## Git and remote operations
 

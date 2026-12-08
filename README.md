@@ -66,6 +66,20 @@ uv run pytest -q
 
 Tests use synthetic records and do not require the survey files or local models.
 
+## Code quality hooks
+
+Install the repository's pre-commit hooks once per checkout, then run them
+manually across all tracked files with:
+
+```bash
+uv sync
+uv run pre-commit install
+uv run pre-commit run --all-files
+```
+
+The hooks run Ruff lint/formatting, file-hygiene checks, and the pytest suite
+before commits.
+
 ## Project records
 
 - `AGENTS.md` — repository conventions and instructions for keeping project

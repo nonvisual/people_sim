@@ -28,11 +28,13 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import torch
+from IPython.display import display
 from matplotlib import font_manager
 from matplotlib.colors import LinearSegmentedColormap
-
 from strands_decider.infer import load_engine
 from strands_decider.schema import ChoiceQuestion, NoulQuestion, ScoreQuestion
+
+from population_builder import load_panel, run_ab_with_fixed_panel
 
 # Validated reference palette (dataviz skill): categorical slot 1, diverging blue/red,
 # sequential blue ramp, ink/grid roles.
@@ -55,7 +57,8 @@ plt.rcParams.update(
         "figure.facecolor": PAL["surface"],
         "axes.facecolor": PAL["surface"],
         "font.family": "sans-serif",
-        "font.sans-serif": [f for f in ("Helvetica Neue", "Arial") if f in _have] + ["DejaVu Sans"],
+        "font.sans-serif": [f for f in ("Helvetica Neue", "Arial") if f in _have]
+        + ["DejaVu Sans"],
         "text.color": PAL["ink"],
         "axes.edgecolor": PAL["baseline"],
         "axes.labelcolor": PAL["ink2"],
@@ -100,8 +103,6 @@ print(f"warm-up battery in {time.time() - t0:.1f}s")
 # Unknown attitudes, motivations, and feed exposure are not invented.
 
 # %%
-from population_builder import load_panel, run_ab_with_fixed_panel
-
 PANEL = load_panel()
 
 pd.DataFrame(PANEL)[["name", "archetype"]]
@@ -169,7 +170,10 @@ def run_test(stimulus: str, panel: list = PANEL) -> pd.DataFrame:
                 "member": m["name"],
                 "archetype": m["archetype"],
                 "reaction": a["reaction"].choice,
-                **{f"p_{r}": round(a["reaction"].probabilities.get(r, 0.0), 3) for r in REACTIONS},
+                **{
+                    f"p_{r}": round(a["reaction"].probabilities.get(r, 0.0), 3)
+                    for r in REACTIONS
+                },
                 "engage": round(a["engage"].noul, 2),
                 "intensity": round(a["intensity"].score, 2),
                 "confidence": round(a["reaction"].confidence, 2),
@@ -177,7 +181,9 @@ def run_test(stimulus: str, panel: list = PANEL) -> pd.DataFrame:
             }
         )
     dt = time.time() - t0
-    print(f"polled {len(panel)} members in {dt:.1f}s ({dt / len(panel) * 1000:.0f} ms/member)")
+    print(
+        f"polled {len(panel)} members in {dt:.1f}s ({dt / len(panel) * 1000:.0f} ms/member)"
+    )
     return pd.DataFrame(rows)
 
 
@@ -274,15 +280,29 @@ display(df_b[cols])
 
 # %%
 probs = [f"p_{r}" for r in REACTIONS]
-share_a = (df_a[probs].mean().set_axis(REACTIONS) * 100)
+share_a = df_a[probs].mean().set_axis(REACTIONS) * 100
 
 fig, ax = plt.subplots(figsize=(7.2, 2.9))
-ax.bar(share_a.index, share_a.values, color=PAL["blue"], width=0.58,
-       edgecolor=PAL["surface"], linewidth=1.5)
+ax.bar(
+    share_a.index,
+    share_a.values,
+    color=PAL["blue"],
+    width=0.58,
+    edgecolor=PAL["surface"],
+    linewidth=1.5,
+)
 for i, v in enumerate(share_a.values):
     if v > 0.5:
-        ax.annotate(f"{v:.0f}%", (i, v), xytext=(0, 3), textcoords="offset points",
-                    ha="center", fontsize=10, fontweight="bold", color=PAL["ink"])
+        ax.annotate(
+            f"{v:.0f}%",
+            (i, v),
+            xytext=(0, 3),
+            textcoords="offset points",
+            ha="center",
+            fontsize=10,
+            fontweight="bold",
+            color=PAL["ink"],
+        )
 ax.set_title("Reaction distribution — Stimulus A (expected share of panel)")
 ax.set_ylabel("expected share (%)")
 ax.set_ylim(0, max(10, share_a.max() + 7))
@@ -297,13 +317,22 @@ fig, ax = plt.subplots(figsize=(7.2, 4.8))
 mat = df_a[[f"p_{r}" for r in REACTIONS]].to_numpy()
 im = ax.imshow(mat, cmap=cmap_seq, vmin=0, vmax=1, aspect="auto")
 ax.set_xticks(range(len(REACTIONS)), REACTIONS, fontsize=9.5)
-ax.set_yticks(range(len(df_a)), [f"{m} — {a}" for m, a in zip(df_a.member, df_a.archetype)],
-              fontsize=9)
+ax.set_yticks(
+    range(len(df_a)),
+    [f"{m} — {a}" for m, a in zip(df_a.member, df_a.archetype, strict=True)],
+    fontsize=9,
+)
 for i in range(mat.shape[0]):
     for j in range(mat.shape[1]):
         v = mat[i, j]
-        ax.annotate(f"{v:.2f}", (j, i), ha="center", va="center", fontsize=8,
-                    color="#ffffff" if v > 0.6 else PAL["ink"])
+        ax.annotate(
+            f"{v:.2f}",
+            (j, i),
+            ha="center",
+            va="center",
+            fontsize=8,
+            color="#ffffff" if v > 0.6 else PAL["ink"],
+        )
 ax.grid(False)
 cbar = fig.colorbar(im, ax=ax, fraction=0.03, pad=0.02)
 cbar.set_label("P(reaction)", fontsize=9, color=PAL["ink2"])
@@ -326,25 +355,53 @@ delta_engage = (df_b["engage"].mean() - df_a["engage"].mean()) * 100
 delta_intensity = df_b["intensity"].mean() - df_a["intensity"].mean()
 
 fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.2, 3.1), width_ratios=[3, 1])
-colors = [PAL["blue"] if d > 0 else PAL["red"] if d < 0 else PAL["muted"] for d in delta_share]
-ax1.bar(delta_share.index, delta_share.values, color=colors, width=0.58,
-        edgecolor=PAL["surface"], linewidth=1.5)
+colors = [
+    PAL["blue"] if d > 0 else PAL["red"] if d < 0 else PAL["muted"] for d in delta_share
+]
+ax1.bar(
+    delta_share.index,
+    delta_share.values,
+    color=colors,
+    width=0.58,
+    edgecolor=PAL["surface"],
+    linewidth=1.5,
+)
 for i, v in enumerate(delta_share.values):
     if v != 0:
-        ax1.annotate(f"{v:+.0f}", (i, v), xytext=(0, 3 if v > 0 else -11),
-                     textcoords="offset points", ha="center", fontsize=9,
-                     fontweight="bold", color=PAL["ink"])
+        ax1.annotate(
+            f"{v:+.0f}",
+            (i, v),
+            xytext=(0, 3 if v > 0 else -11),
+            textcoords="offset points",
+            ha="center",
+            fontsize=9,
+            fontweight="bold",
+            color=PAL["ink"],
+        )
 ax1.axhline(0, color=PAL["baseline"], linewidth=1)
 ax1.set_title("Change in reaction share, B vs A (pp)")
 span = max(10, np.ceil(max(abs(delta_share.values)) / 10) * 10 + 10)
 ax1.set_ylim(-span, span)
 ax1.tick_params(axis="x", labelsize=9)
 
-ax2.bar([0], [delta_engage], color=PAL["blue"] if delta_engage > 0 else PAL["red"],
-        width=0.45, edgecolor=PAL["surface"], linewidth=1.5)
-ax2.annotate(f"{delta_engage:+.0f} pp", (0, delta_engage),
-             xytext=(0, 3 if delta_engage > 0 else -11), textcoords="offset points",
-             ha="center", fontsize=9, fontweight="bold", color=PAL["ink"])
+ax2.bar(
+    [0],
+    [delta_engage],
+    color=PAL["blue"] if delta_engage > 0 else PAL["red"],
+    width=0.45,
+    edgecolor=PAL["surface"],
+    linewidth=1.5,
+)
+ax2.annotate(
+    f"{delta_engage:+.0f} pp",
+    (0, delta_engage),
+    xytext=(0, 3 if delta_engage > 0 else -11),
+    textcoords="offset points",
+    ha="center",
+    fontsize=9,
+    fontweight="bold",
+    color=PAL["ink"],
+)
 ax2.axhline(0, color=PAL["baseline"], linewidth=1)
 ax2.set_title("Would-engage")
 ax2.set_xticks([])
@@ -353,8 +410,10 @@ ax2.set_ylim(min(0, delta_engage) - 6, max(0, delta_engage) + 8)
 fig.tight_layout()
 plt.show()
 
-print(f"mean intensity: A={df_a.intensity.mean():.2f}  B={df_b.intensity.mean():.2f} "
-      f"({delta_intensity:+.2f} on 0–3 scale)")
+print(
+    f"mean intensity: A={df_a.intensity.mean():.2f}  B={df_b.intensity.mean():.2f} "
+    f"({delta_intensity:+.2f} on 0–3 scale)"
+)
 
 # %% [markdown]
 # ## Extremes — the members worth listening to
@@ -408,7 +467,9 @@ def poll_latencies(stimulus: str, rounds: int = 1) -> np.ndarray:
     return np.array(lats)
 
 
-first = np.concatenate([poll_latencies(s) for s in NOVEL_STIMULI])  # 30 first-touch calls
+first = np.concatenate(
+    [poll_latencies(s) for s in NOVEL_STIMULI]
+)  # 30 first-touch calls
 repoll = poll_latencies(STIMULUS_A, rounds=3)  # same states, polled again
 
 
@@ -438,7 +499,9 @@ scale_df = pd.DataFrame(
     }
 )
 display(scale_df)
-print(f"one 10-member poll: {first[:10].sum() / 1000:.1f}s first / {repoll[:10].sum() / 1000:.1f}s re-poll")
+print(
+    f"one 10-member poll: {first[:10].sum() / 1000:.1f}s first / {repoll[:10].sum() / 1000:.1f}s re-poll"
+)
 
 # %% [markdown]
 # ## Optional: live re-poll
@@ -463,12 +526,26 @@ try:
             df = run_test(box.value)
             counts = df["reaction"].value_counts().reindex(REACTIONS, fill_value=0)
             fig, ax = plt.subplots(figsize=(7.2, 2.6))
-            ax.bar(counts.index, counts.values, color=PAL["blue"], width=0.58,
-                   edgecolor=PAL["surface"], linewidth=1.5)
+            ax.bar(
+                counts.index,
+                counts.values,
+                color=PAL["blue"],
+                width=0.58,
+                edgecolor=PAL["surface"],
+                linewidth=1.5,
+            )
             for i, v in enumerate(counts.values):
                 if v > 0:
-                    ax.annotate(str(v), (i, v), xytext=(0, 3), textcoords="offset points",
-                                ha="center", fontsize=10, fontweight="bold", color=PAL["ink"])
+                    ax.annotate(
+                        str(v),
+                        (i, v),
+                        xytext=(0, 3),
+                        textcoords="offset points",
+                        ha="center",
+                        fontsize=10,
+                        fontweight="bold",
+                        color=PAL["ink"],
+                    )
             ax.set_title("Live reaction distribution")
             plt.show()
             display(df[cols])
@@ -476,7 +553,9 @@ try:
     button.on_click(on_click)
     display(W.VBox([box, button, out]))
 except ImportError:
-    print("ipywidgets not available — edit STIMULUS_A/STIMULUS_B and re-run the cells above.")
+    print(
+        "ipywidgets not available — edit STIMULUS_A/STIMULUS_B and re-run the cells above."
+    )
 
 # %% [markdown]
 # ## What this prototype does not do (yet)

@@ -30,18 +30,88 @@ FIELDS = [
 @pytest.fixture
 def survey_csv(tmp_path: Path) -> Path:
     rows = [
-        ("public-1", "Germany", "Developer, back-end", "4.5", "LinkedIn", "must not export"),
+        (
+            "public-1",
+            "Germany",
+            "Developer, back-end",
+            "4.5",
+            "LinkedIn",
+            "must not export",
+        ),
         ("public-2", "Germany", "Developer, back-end", "0", "", "must not export"),
-        ("public-3", "Germany", "Developer, full-stack", "NA", "LinkedIn", "must not export"),
+        (
+            "public-3",
+            "Germany",
+            "Developer, full-stack",
+            "NA",
+            "LinkedIn",
+            "must not export",
+        ),
         ("public-4", "Germany", "AI/ML engineer", "6", "LinkedIn", "must not export"),
-        ("public-5", "France", "Developer, back-end", "9", "LinkedIn", "must not export"),
-        ("public-6", "Germany", "Developer, full-stack", "7.5", "Stack Overflow; LinkedIn", "must not export"),
-        ("public-7", "Germany", "Developer, full-stack", "unknown", "LinkedIn", "must not export"),
-        ("public-8", "Germany", "Developer, full-stack", "Infinity", "LinkedIn", "must not export"),
-        ("public-9", "Germany", "Developer, full-stack", "-1", "LinkedIn", "must not export"),
-        ("public-10", "Germany", "Developer, mobile", "2", "Stack Overflow", "must not export"),
-        ("public-11", "Germany", "Developer, mobile", "3", "linkedin", "must not export"),
-        ("public-12", "Germany", "Developer, desktop", "5.5", "LinkedIn ; Other", "must not export"),
+        (
+            "public-5",
+            "France",
+            "Developer, back-end",
+            "9",
+            "LinkedIn",
+            "must not export",
+        ),
+        (
+            "public-6",
+            "Germany",
+            "Developer, full-stack",
+            "7.5",
+            "Stack Overflow; LinkedIn",
+            "must not export",
+        ),
+        (
+            "public-7",
+            "Germany",
+            "Developer, full-stack",
+            "unknown",
+            "LinkedIn",
+            "must not export",
+        ),
+        (
+            "public-8",
+            "Germany",
+            "Developer, full-stack",
+            "Infinity",
+            "LinkedIn",
+            "must not export",
+        ),
+        (
+            "public-9",
+            "Germany",
+            "Developer, full-stack",
+            "-1",
+            "LinkedIn",
+            "must not export",
+        ),
+        (
+            "public-10",
+            "Germany",
+            "Developer, mobile",
+            "2",
+            "Stack Overflow",
+            "must not export",
+        ),
+        (
+            "public-11",
+            "Germany",
+            "Developer, mobile",
+            "3",
+            "linkedin",
+            "must not export",
+        ),
+        (
+            "public-12",
+            "Germany",
+            "Developer, desktop",
+            "5.5",
+            "LinkedIn ; Other",
+            "must not export",
+        ),
     ]
     path = tmp_path / "synthetic.csv"
     with path.open("w", newline="", encoding="utf-8") as file:
@@ -73,11 +143,14 @@ def test_analyze_source_applies_exact_filters_and_missing_value_rules(
     ]
     assert analysis.report["cohort_size"] == 3
     assert analysis.report["missingness"]["fields"]["WorkExp"]["missing"] == 1
-    assert analysis.report["missingness"]["fields"][
-        "CommPlatHaveWorkedWith"
-    ]["missing"] == 1
+    assert (
+        analysis.report["missingness"]["fields"]["CommPlatHaveWorkedWith"]["missing"]
+        == 1
+    )
     assert len(analysis.candidates) == 3
-    assert all(candidate.role.startswith("Developer,") for candidate in analysis.candidates)
+    assert all(
+        candidate.role.startswith("Developer,") for candidate in analysis.candidates
+    )
 
     serialized_report = json.dumps(analysis.report)
     assert "public-1" not in serialized_report
@@ -128,6 +201,21 @@ def test_cli_refuses_to_overwrite_a_source_file(tmp_path: Path) -> None:
     assert source.read_text(encoding="utf-8") == "preserve this source"
 
 
+def test_stdout_only_cannot_write_panel_artifact() -> None:
+    result = main(
+        [
+            "--stdout-only",
+            "--write-panel",
+            "--source",
+            "missing.csv",
+            "--schema",
+            "missing-schema.csv",
+        ]
+    )
+
+    assert result == 2
+
+
 def test_required_columns_are_checked(survey_csv: Path, tmp_path: Path) -> None:
     incomplete = tmp_path / "incomplete.csv"
     incomplete.write_text("Country,Role\nGermany,Developer\n", encoding="utf-8")
@@ -162,7 +250,9 @@ def test_seeded_panel_is_fixed_size_allowlisted_and_has_field_provenance(
         assert member["fields"]["panel_label"]["provenance"] == "generated"
         assert member["fields"]["archetype"]["provenance"] == "generated"
         assert member["fields"]["role"]["provenance"] == "observed"
-        assert member["fields"]["professional_experience_band"]["provenance"] == "derived"
+        assert (
+            member["fields"]["professional_experience_band"]["provenance"] == "derived"
+        )
         assert member["fields"]["attitudes_and_motivations"] == {
             "value": None,
             "provenance": "unknown",
@@ -178,8 +268,7 @@ def test_seeded_panel_is_fixed_size_allowlisted_and_has_field_provenance(
 
 def test_panel_generation_requires_ten_eligible_profiles() -> None:
     candidates = tuple(
-        CandidateProfile("Developer, back-end", Decimal("4"))
-        for _ in range(9)
+        CandidateProfile("Developer, back-end", Decimal("4")) for _ in range(9)
     )
 
     with pytest.raises(ValueError, match="at least 10 eligible"):
@@ -223,7 +312,11 @@ def test_local_llm_receives_only_aggregate_facts_and_cannot_add_claims() -> None
     report = {
         "public_cell_suppression": {
             "experience_bands": [
-                {"experience_band": "0–5 years", "count": 9, "status": "suppressed_small_cell"},
+                {
+                    "experience_band": "0–5 years",
+                    "count": 9,
+                    "status": "suppressed_small_cell",
+                },
                 {"experience_band": "0–5 years", "count": 28, "status": "reported"},
                 {"experience_band": ">5–10 years", "count": 37, "status": "reported"},
             ]
@@ -231,7 +324,9 @@ def test_local_llm_receives_only_aggregate_facts_and_cannot_add_claims() -> None
     }
     observed: dict[str, object] = {}
 
-    def fake_generator(prompt: str, groups: list[dict[str, object]]) -> dict[str, object]:
+    def fake_generator(
+        prompt: str, groups: list[dict[str, object]]
+    ) -> dict[str, object]:
         observed["prompt"] = prompt
         observed["groups"] = groups
         return {
@@ -252,7 +347,10 @@ def test_local_llm_receives_only_aggregate_facts_and_cannot_add_claims() -> None
     assert "PrivateText" not in prompt
     assert "eligible_count" in prompt
     assert len(result["groups"]) == 2
-    assert result["validation"] == "all approved claims used exactly once; no free-form model text"
+    assert (
+        result["validation"]
+        == "all approved claims used exactly once; no free-form model text"
+    )
     assert all(group["count"] >= 10 for group in result["groups"])
     assert result["groups"][0]["field_provenance"] == {
         "experience_band": "derived",
@@ -290,16 +388,36 @@ def test_small_experience_cells_are_not_published() -> None:
     report = {
         "public_cell_suppression": {
             "experience_bands": [
-                {"experience_band": "0–5 years", "count": 9, "status": "suppressed_small_cell"},
-                {"experience_band": ">5–10 years", "count": 0, "status": "suppressed_small_cell"},
+                {
+                    "experience_band": "0–5 years",
+                    "count": 9,
+                    "status": "suppressed_small_cell",
+                },
+                {
+                    "experience_band": ">5–10 years",
+                    "count": 0,
+                    "status": "suppressed_small_cell",
+                },
                 {"experience_band": ">10 years", "count": 15, "status": "reported"},
             ]
         }
     }
 
-    result = render_aggregate_descriptions(report, generator=lambda *_: {"groups": [
-        {"id": "10-years", "claim_ids": ["experience_band", "group_count", "cohort_definition"]}
-    ]})
+    result = render_aggregate_descriptions(
+        report,
+        generator=lambda *_: {
+            "groups": [
+                {
+                    "id": "10-years",
+                    "claim_ids": [
+                        "experience_band",
+                        "group_count",
+                        "cohort_definition",
+                    ],
+                }
+            ]
+        },
+    )
 
     assert len(result["groups"]) == 1
     assert result["groups"][0]["experience_band"] == ">10 years"

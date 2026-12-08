@@ -34,8 +34,7 @@ SCHEMA_URL = (
     f"{SOURCE_COMMIT}/packages/archive/2026/survey_results_schema.csv"
 )
 QUESTION_BASE_URL = (
-    "https://github.com/StackExchange/Survey/tree/"
-    f"{QUESTION_BANK_COMMIT}/questions"
+    f"https://github.com/StackExchange/Survey/tree/{QUESTION_BANK_COMMIT}/questions"
 )
 METHODOLOGY_URL = "https://survey.stackoverflow.co/2026/methodology"
 
@@ -257,9 +256,7 @@ def analyze_source(
                 continue
             developer_count += 1
 
-            work_experience = _parse_work_experience(
-                row.get(WORK_EXPERIENCE_FIELD)
-            )
+            work_experience = _parse_work_experience(row.get(WORK_EXPERIENCE_FIELD))
             if work_experience is None or work_experience <= 0:
                 continue
             experienced_developer_count += 1
@@ -406,8 +403,7 @@ def _claim_groups(report: dict[str, Any]) -> list[dict[str, Any]]:
                     {
                         "id": "group_count",
                         "text": (
-                            f"This group contains {count} eligible survey "
-                            "responses."
+                            f"This group contains {count} eligible survey responses."
                         ),
                     },
                     {
@@ -443,8 +439,7 @@ def build_llm_prompt(groups: list[dict[str, Any]]) -> str:
         "claims, keys, or IDs. Do not infer attitudes, identity, motives, or "
         "behavior. Output schema: "
         '{"groups":[{"id":"<group id>","claim_ids":["<allowed claim id>"]}]}.\n'
-        "Aggregate input:\n"
-        + json.dumps(payload, ensure_ascii=False, sort_keys=True)
+        "Aggregate input:\n" + json.dumps(payload, ensure_ascii=False, sort_keys=True)
     )
 
 
@@ -501,17 +496,11 @@ def _ollama_json(prompt: str, groups: list[dict[str, Any]]) -> dict[str, Any]:
         ) from error
 
     model = next(
-        (
-            item
-            for item in tags.get("models", [])
-            if item.get("name") == OLLAMA_MODEL
-        ),
+        (item for item in tags.get("models", []) if item.get("name") == OLLAMA_MODEL),
         None,
     )
     if model is None:
-        raise RuntimeError(
-            f"Local Ollama model {OLLAMA_MODEL!r} is not installed."
-        )
+        raise RuntimeError(f"Local Ollama model {OLLAMA_MODEL!r} is not installed.")
     if model.get("digest", "").removeprefix("sha256:") != OLLAMA_MODEL_DIGEST:
         raise RuntimeError(
             "Installed Ollama model digest does not match the pinned "
@@ -519,9 +508,7 @@ def _ollama_json(prompt: str, groups: list[dict[str, Any]]) -> dict[str, Any]:
         )
 
     group_ids = [group["id"] for group in groups]
-    claim_ids = sorted(
-        {claim["id"] for group in groups for claim in group["claims"]}
-    )
+    claim_ids = sorted({claim["id"] for group in groups for claim in group["claims"]})
     schema = {
         "type": "object",
         "properties": {
@@ -581,7 +568,9 @@ def render_aggregate_descriptions(
         }
     prompt = build_llm_prompt(groups)
     raw_output = (
-        generator(prompt, groups) if generator is not None else _ollama_json(prompt, groups)
+        generator(prompt, groups)
+        if generator is not None
+        else _ollama_json(prompt, groups)
     )
     ordered = validate_claim_order(raw_output, groups)
     claims_by_group = {
@@ -636,9 +625,7 @@ def create_panel(
         )
     ranked_positions = sorted(
         range(len(candidates)),
-        key=lambda position: hashlib.sha256(
-            f"{seed}:{position}".encode("utf-8")
-        ).digest(),
+        key=lambda position: hashlib.sha256(f"{seed}:{position}".encode()).digest(),
     )
     selected = [candidates[position] for position in ranked_positions[:PANEL_SIZE]]
     members = []
@@ -763,18 +750,21 @@ def load_panel(path: Path = PANEL_PATH) -> list[dict[str, Any]]:
             raise ValueError("Each panel member must be a JSON object")
         if set(member) != {"name", "archetype", "card", "fields"}:
             raise ValueError("Panel member has unexpected or missing fields")
-        if not all(isinstance(member[key], str) for key in ("name", "archetype", "card")):
+        if not all(
+            isinstance(member[key], str) for key in ("name", "archetype", "card")
+        ):
             raise ValueError("Panel display fields must be strings")
         if not isinstance(member["fields"], dict):
             raise ValueError("Panel fields must be a JSON object")
         if set(member["fields"]) != PANEL_FIELD_NAMES:
             raise ValueError("Panel has unexpected or missing profile attributes")
         for field in member["fields"].values():
-            if (
-                not isinstance(field, dict)
-                or field.get("provenance")
-                not in {"observed", "derived", "generated", "unknown"}
-            ):
+            if not isinstance(field, dict) or field.get("provenance") not in {
+                "observed",
+                "derived",
+                "generated",
+                "unknown",
+            }:
                 raise ValueError("Panel field has an invalid provenance label")
     return members
 
@@ -804,13 +794,26 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="use the pinned local Ollama model to order aggregate-only claims",
     )
+    parser.add_argument(
+        "--stdout-only",
+        action="store_true",
+        help="print the aggregate report without writing report or panel files",
+    )
     args = parser.parse_args(argv)
 
     try:
+        if args.stdout_only and args.write_panel:
+            raise ValueError("--stdout-only cannot be combined with --write-panel")
         output_path = args.report_output.resolve()
-        input_paths = {args.source.resolve(), args.schema.resolve(), PANEL_PATH.resolve()}
-        if output_path in input_paths:
-            raise ValueError("Report output must not overwrite an input or panel artifact")
+        input_paths = {
+            args.source.resolve(),
+            args.schema.resolve(),
+            PANEL_PATH.resolve(),
+        }
+        if not args.stdout_only and output_path in input_paths:
+            raise ValueError(
+                "Report output must not overwrite an input or panel artifact"
+            )
         analysis = analyze_source(
             args.source,
             schema_path=args.schema,
@@ -819,6 +822,9 @@ def main(argv: list[str] | None = None) -> int:
         report = analysis.report
         if args.render_archetypes:
             report["aggregate_descriptions"] = render_aggregate_descriptions(report)
+        if args.stdout_only:
+            print(json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True))
+            return 0
         _write_json(args.report_output, report)
         if args.write_panel:
             panel = create_panel(
