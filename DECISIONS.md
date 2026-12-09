@@ -4,6 +4,23 @@ Record material product, data, architecture, privacy, licensing, and
 methodology decisions here. Add new entries at the top. Do not erase history;
 supersede a decision with a dated entry that links back to it.
 
+## 2026-12-09 — Sample each member's reaction on re-poll
+
+**Decision:** Keep each member's model probability distribution, but draw one
+reaction independently from it on every poll. Show the model's argmax choice
+separately. Rerolls keep the same panel and stimulus unless edited.
+
+**Why:** Strands `ChoiceQuestion` returns both an argmax and per-option
+probabilities. Counting argmax labels alone can make every member appear to
+choose the same reaction and does not reroll outcomes.
+
+**Alternatives:** Keep argmax counts (not a reroll), or perturb prompts/re-query
+for different model outputs (changes the evidence). Sampling exposes the
+provided distribution while retaining the expected-share chart.
+
+**Consequences:** Re-polls can vary or still be unanimous by chance. Sampled
+counts are illustrative, uncalibrated model draws—not observed human reactions.
+
 ## 2026-12-07 — Use the 2026 survey for a German LinkedIn-use developer pilot
 
 **Decision:** Supersede the 2022 source choice below. Use the pinned 2026 public

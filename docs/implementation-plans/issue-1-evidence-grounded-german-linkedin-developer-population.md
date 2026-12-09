@@ -31,8 +31,8 @@ This is not a representative sample of German developers or LinkedIn members; it
 | 4 | Regenerate a fixed-seed 10-member pilot from local source without storing source data in the repository. | Select 10 eligible profiles without replacement by seeded SHA-256 ranking over pinned source order. Preserve only observed Role and a derived coarse WorkExp band in the local panel artifact. | `uv run python population_builder.py --source data/survey_results_public_2026.csv --schema data/survey_results_schema_2026.csv --write-panel` produced 10 members. Unit tests verify same-seed reproducibility and different-seed selection. `git check-ignore` confirms CSV, schema, and generated panel paths are ignored. |
 | 5 | Label every profile/archetype field observed, derived, generated or unknown; prevent unsupported LLM demographic/psychological claims. | Panel attributes carry `observed`, `derived`, `generated`, or `unknown` provenance. Role and experience-band cards use only an observed value, a derived band, and a fixed template. | Unit tests verify provenance labels and that no row identifier, private field, attitude, or motivation is serialized. The local sample was audited to contain 10 members and no identifier key. |
 | 6 | LLM input is aggregate and non-identifying; validate generated text and record model/prompt provenance. | The pinned local model receives only thresholded experience-band counts and allowed claim IDs; it returns claim ordering only. Code renders the fixed claim sentences and rejects unapproved output. | `data/population_2026_summary.json` records model digest, prompt version, and validation status. The actual generated report contains only groups with n≥10. A data-free test checks no row fields/IDs enter the prompt and rejects an unknown claim. |
-| 7 | The prototype loads the generated panel and runs its existing battery and A/B comparison. | Load the local artifact once and pass the same panel object to both variants; leave reaction categories/battery unchanged. Regenerate the paired Jupytext notebook. | Unit integration test confirms both stimulus runs receive the identical 10-member panel object. `uvx jupytext reaction_panel_prototype.py --to ipynb` regenerated the notebook. A focused local Strands Decider smoke test passed for both variants across all 10 members; the notebook timing cells were not run. |
-| 8 | Tests cover filtering, missing/invalid values, deterministic sampling, allowlisting, LLM-output validation, and no accidental row-ID/source-data export. | Add focused pytest tests with synthetic data; declare pytest in the uv dev group. | `uv run pytest -q`: 14 tests passed. `uv lock --check` completed successfully. Tests cover filter counts/missing values, CSV/schema checksum failure, overwrite protection, reproducible sampling, provenance/allowlisting, fixed A/B membership, aggregate-only LLM contract, k-suppression, identifier rejection, stdout-only report mode, and Git ignore/tracking rules. |
+| 7 | The prototype loads the generated panel and runs its existing battery and A/B comparison. | Load the local artifact once and pass the same panel object to both variants; independently sample each member’s reaction from their probability distribution while retaining the model argmax. Regenerate the paired Jupytext notebook. | Unit tests cover categorical draws and fixed A/B panel membership. A focused local Strands Decider smoke test passed for both variants across all 10 members with independent per-member draws; the notebook timing cells were not run. |
+| 8 | Tests cover filtering, missing/invalid values, deterministic sampling, allowlisting, LLM-output validation, and no accidental row-ID/source-data export. | Add focused pytest tests with synthetic data; declare pytest in the uv dev group. | `uv run pytest -q`: 23 tests passed. `uv lock --check` completed successfully. Tests cover filter counts/missing values, CSV/schema checksum failure, overwrite protection, reproducible panel selection, categorical reaction sampling (including zero-probability options), provenance/allowlisting, fixed A/B membership, aggregate-only LLM contract, k-suppression, identifier rejection, stdout-only report mode, and Git ignore/tracking rules. |
 | 9 | Documentation accurately states self-selection, year, platform-use question scope, no exposure/reaction data, and non-representativeness. | Update `README.md`, `data/README.md`, and a durable method/provenance document or panel card. Explain that the platform item asks about technology-related purposes in the past year, is self-reported, is not LinkedIn feed exposure, and that outputs are exploratory simulated reaction maps rather than real behavior. Include sample limits, missingness, field labels, selection method and source attribution. | Documentation review against the pinned source/methodology and produced aggregate report; confirm all caveats appear on the panel description and run instructions and no claim of representativeness/prediction exists. |
 | 10 | No raw respondent-level data or identifiers are tracked by Git. | Keep raw CSV/schema and generated row-level panel under local-only ignore rules. | `git check-ignore -v` confirmed both CSVs and `data/generated/panel_2026.json` are ignored; `git ls-files data` lists only `data/README.md` and `data/.gitignore`. Raw source and sampled panel are absent from the staged/committed diff. |
 
@@ -95,7 +95,7 @@ summarized in the final proof section below.
 
 ## Readiness assessment
 
-**Implementation checks are complete in PR #2.** Source/schema and repository-boundary blockers have been resolved. The measured cohort, public aggregate report, local panel, tests, and focused A/B smoke test are verified. An independent reviewer returned PASS; its comment is being posted by the coordinator because the reviewer lacked GitHub write access.
+**Implementation checks are complete in PR #2.** Source/schema and repository-boundary blockers have been resolved. The measured cohort, public aggregate report, local panel, tests, and focused A/B smoke test are verified. A previous independent review returned PASS; the per-member reroll change is awaiting fresh review.
 
 ## Verified proof recorded
 
@@ -119,19 +119,22 @@ summarized in the final proof section below.
 - Ran the pinned local Ollama renderer. Its report records the model digest,
   prompt version, and claim validation; the model received only aggregate band
   counts and allowed claim IDs.
-- `uv run pytest -q`: **14 passed**. `uv lock --check` succeeded.
+- `uv run pytest -q`: **23 passed**. `uv lock --check` succeeded.
   `uv run pre-commit run --all-files` passed Ruff, file-hygiene checks, and
   pytest; Ruff format/check also passed.
   `uv run python -m py_compile population_builder.py tests/test_population_builder.py`
   succeeded.
 - Regenerated `reaction_panel_prototype.ipynb` from its Jupytext source and
   verified obsolete fictional profile names/cards are absent. A focused
-  10-member A/B smoke test passed on MPS using the unchanged Strands Decider
-  battery and categories. The 2B weights were downloaded for this relevant
-  check; the full notebook timing cells were not run.
+  10-member A/B smoke test passed on MPS; each member's reaction was sampled
+  from its probabilities and the Strands battery/categories were unchanged.
+  The full notebook timing cells were not run.
+- Strands `ChoiceQuestion` returns an argmax plus option probabilities. The
+  2026-12-09 decision records the reroll correction: sample one reaction
+  independently per member from those probabilities, retain the argmax for
+  comparison, and label draws as uncalibrated. A new review is pending for this
+  change.
 - This GitHub repository was initially empty. Baseline `5846653` is now on
   `main`; the issue implementation is on
   `feat/issue-1-evidence-grounded-population`. PR #2 contains this plan and
-  proof summary. The independent reviewer returned PASS; its review
-  comment is a separate PR record and is being posted by the coordinator after
-  the reviewer encountered a GitHub 401 write-access error.
+  proof summary; its earlier reviewer comment is a separate PR record.

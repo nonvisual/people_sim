@@ -8,7 +8,7 @@
 # - **Strands Decider 2B** (`strands-decider-2B-hobson-v21`) on Apple Silicon — one forward
 #   pass per member; the reaction model does not generate text
 # - One **question battery** per member: `choice` (gut reaction), `noul` (would engage),
-#   `score` (intensity)
+#   `score` (intensity); re-polls sample each member's reaction probabilities
 # - A **10-member local panel** sampled reproducibly from the pinned 2026
 #   Stack Overflow survey cohort (Germany, developer role, positive professional
 #   experience, and reported LinkedIn use for technology-related purposes)
@@ -34,7 +34,11 @@ from matplotlib.colors import LinearSegmentedColormap
 from strands_decider.infer import load_engine
 from strands_decider.schema import ChoiceQuestion, NoulQuestion, ScoreQuestion
 
-from population_builder import load_panel, run_ab_with_fixed_panel
+from population_builder import (
+    load_panel,
+    run_ab_with_fixed_panel,
+    sample_categorical,
+)
 
 # Validated reference palette (dataviz skill): categorical slot 1, diverging blue/red,
 # sequential blue ramp, ink/grid roles.
@@ -156,8 +160,17 @@ def render_state(member: dict, stimulus: str) -> str:
     )
 
 
-def run_test(stimulus: str, panel: list = PANEL) -> pd.DataFrame:
-    """Poll every panel member once; one decider pass per member."""
+def run_test(
+    stimulus: str,
+    panel: list | None = None,
+    seed: int | None = None,
+) -> pd.DataFrame:
+    """Poll each member and independently sample from that member's probabilities."""
+    panel = PANEL if panel is None else panel
+    sampling_seed = (
+        seed if seed is not None else int(np.random.SeedSequence().generate_state(1)[0])
+    )
+    rng = np.random.default_rng(sampling_seed)
     rows = []
     t0 = time.time()
     for m in panel:
@@ -165,11 +178,18 @@ def run_test(stimulus: str, panel: list = PANEL) -> pd.DataFrame:
         resp = engine.ask(state=render_state(m, stimulus), questions=battery())
         lat_ms = (time.perf_counter() - t_ask) * 1000
         a = resp.answers
+        reaction_probabilities = {
+            reaction: a["reaction"].probabilities.get(reaction, 0.0)
+            for reaction in REACTIONS
+        }
         rows.append(
             {
                 "member": m["name"],
                 "archetype": m["archetype"],
-                "reaction": a["reaction"].choice,
+                "reaction": sample_categorical(
+                    reaction_probabilities, float(rng.random())
+                ),
+                "model_top_reaction": a["reaction"].choice,
                 **{
                     f"p_{r}": round(a["reaction"].probabilities.get(r, 0.0), 3)
                     for r in REACTIONS
@@ -182,7 +202,8 @@ def run_test(stimulus: str, panel: list = PANEL) -> pd.DataFrame:
         )
     dt = time.time() - t0
     print(
-        f"polled {len(panel)} members in {dt:.1f}s ({dt / len(panel) * 1000:.0f} ms/member)"
+        f"polled {len(panel)} members in {dt:.1f}s "
+        f"({dt / len(panel) * 1000:.0f} ms/member; sample seed {sampling_seed})"
     )
     return pd.DataFrame(rows)
 
@@ -259,7 +280,15 @@ df_a, df_b = run_ab_with_fixed_panel(
     PANEL,
 )
 
-cols = ["member", "archetype", "reaction", "engage", "intensity", "confidence"]
+cols = [
+    "member",
+    "archetype",
+    "reaction",
+    "model_top_reaction",
+    "engage",
+    "intensity",
+    "confidence",
+]
 display(df_a[cols])
 display(df_b[cols])
 
@@ -268,14 +297,12 @@ display(df_b[cols])
 #
 # Two aggregates of the same measurement, and the gap between them matters:
 #
-# - **expected share** (bars) — the mean of every member's reaction probabilities. With
-#   flat per-member distributions this is the honest aggregate.
-# - **hardened counts** (printed below the chart) — each member collapsed to their single
-#   top reaction.
+# - **expected share** (bars) — the mean of every member's reaction probabilities.
+# - **sampled counts** (printed below the chart) — one independent draw per member
+#   from their reaction probabilities; the table also shows each model top choice.
 #
-# When confidence is low, hardened counts can look unanimous (10/10 the same reaction)
-# while the expected shares stay spread — the unanimity is an artifact of the argmax,
-# not a property of the panel. The heatmap below shows the full per-member surface.
+# Sampled counts can vary on each poll and can still be unanimous by chance. They are
+# illustrative draws, not calibrated evidence; the heatmap shows the model probabilities.
 # (Exploratory reaction map; not a behavior prediction or validated audience result.)
 
 # %%
@@ -309,7 +336,11 @@ ax.set_ylim(0, max(10, share_a.max() + 7))
 ax.tick_params(axis="x", labelsize=9.5)
 plt.show()
 
-print("hardened top-reaction counts:", df_a["reaction"].value_counts().to_dict())
+print("sampled reaction counts:", df_a["reaction"].value_counts().to_dict())
+print(
+    "model top-choice counts:",
+    df_a["model_top_reaction"].value_counts().to_dict(),
+)
 print(f"mean choice confidence: {df_a.confidence.mean():.0%}")
 
 # %%
@@ -344,7 +375,7 @@ plt.show()
 # ## The A/B delta map — what moved when the wording changed
 #
 # Deltas of **expected share** (probability mass, percentage points), so a wording change
-# that shifts each member's distribution — without flipping anyone's top reaction — still
+# that shifts each member's distribution — without flipping anyone's model top choice — still
 # shows up here. Blue = gained share going from A to B, red = lost share. n=10 means
 # these deltas are directional, not significant — at the real panel size (500–2,000)
 # the same chart is the product's core view.
@@ -506,10 +537,10 @@ print(
 # %% [markdown]
 # ## Optional: live re-poll
 #
-# The product's core gesture — edit the wording, watch the distribution move. Works when
-# the notebook runs interactively: edit the text, press the button, the panel re-polls in
-# a few seconds. (In the static, executed copy of this notebook the widget renders but
-# nothing is clickable.)
+# Edit the wording and press the button to draw one reaction independently for each
+# fixed panel member from that member's model probabilities. The profile/panel stays
+# the same; sampled counts can change on each reroll. The underlying probabilities
+# remain visible in the output table. The widget requires an interactive notebook.
 
 # %%
 try:
@@ -546,7 +577,8 @@ try:
                         fontweight="bold",
                         color=PAL["ink"],
                     )
-            ax.set_title("Live reaction distribution")
+            ax.set_title("Re-rolled reactions (one independent draw per member)")
+            ax.set_ylabel("sampled member count")
             plt.show()
             display(df[cols])
 

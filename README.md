@@ -16,10 +16,14 @@ Developer Survey 2026 of respondents reporting residence in Germany, a
 developer role, positive professional experience, and LinkedIn use for
 technology-related purposes in the past year. It is not a representative
 LinkedIn audience or a prediction of actual behavior or feed exposure.
+Each re-poll samples one categorical reaction per member from that member's
+model probabilities; the model's argmax choice and probabilities remain visible
+for context. These distributions are not calibrated human-reaction estimates.
 
 Outputs:
 
-- reaction distribution (choice: gut reaction, with full probabilities)
+- expected reaction share from per-member probabilities plus one independently
+  sampled reaction per member
 - per-member probability heatmap
 - A/B delta map between two wordings of the same announcement
 - optional live re-poll widget (edit text, press button)

@@ -15,6 +15,7 @@ from population_builder import (
     main,
     render_aggregate_descriptions,
     run_ab_with_fixed_panel,
+    sample_categorical,
 )
 
 FIELDS = [
@@ -306,6 +307,46 @@ def test_ab_comparison_passes_the_same_panel_to_both_stimuli() -> None:
     assert [stimulus for stimulus, _ in calls] == ["variant A", "variant B"]
     assert calls[0][1] is panel
     assert calls[1][1] is panel
+
+
+@pytest.mark.parametrize(
+    ("draw", "expected"),
+    [
+        (0.0, "excited"),
+        (0.249, "excited"),
+        (0.25, "supportive"),
+        (0.999, "supportive"),
+    ],
+)
+def test_categorical_reroll_samples_each_member_from_probabilities(
+    draw: float,
+    expected: str,
+) -> None:
+    probabilities = {"excited": 0.25, "supportive": 0.75}
+
+    assert sample_categorical(probabilities, draw) == expected
+
+
+def test_categorical_reroll_never_selects_zero_probability_option() -> None:
+    probabilities = {"excited": 0.2, "supportive": 0.8, "curious": 0.0}
+
+    assert sample_categorical(probabilities, 0.999999) == "supportive"
+
+
+@pytest.mark.parametrize(
+    "probabilities",
+    [
+        {},
+        {"excited": 0.0, "supportive": 0.0},
+        {"excited": -0.1, "supportive": 1.1},
+        {"excited": float("nan"), "supportive": 1.0},
+    ],
+)
+def test_categorical_reroll_rejects_invalid_probabilities(
+    probabilities: dict[str, float],
+) -> None:
+    with pytest.raises(ValueError):
+        sample_categorical(probabilities, 0.5)
 
 
 def test_local_llm_receives_only_aggregate_facts_and_cannot_add_claims() -> None:

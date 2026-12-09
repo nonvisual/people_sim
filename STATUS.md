@@ -11,8 +11,9 @@ behavior.
   2026 survey. The measured Germany/developer/LinkedIn-use cohort is 153.
 - Source CSV, schema, and row-level panel stay local and git-ignored; see
   `data/README.md` and `data/population_2026_summary.json`.
-- Pytest suite: 14 passed. Focused 10-member A/B smoke test passed; full
-  notebook timing cells were not run.
+- Pytest suite: 23 passed. Focused 10-member A/B smoke test passed; re-polls
+  independently sample each member from its model probabilities. Full notebook
+  timing cells were not run; probabilities are not calibrated.
 
 ## Limitations
 

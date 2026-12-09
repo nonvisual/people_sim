@@ -63,8 +63,8 @@ source_rows=30903 published_valid_rows=30903 cohort_size=153 steps=[1983, 1135, 
 
 ```text
 $ uv run pytest -q
-.............                                                            [100%]
-14 passed in 0.09s
+.......................                                                  [100%]
+23 passed in 0.09s
 
 $ uv lock --check
 Resolved 181 packages in 0.64ms
@@ -80,7 +80,7 @@ $ uvx jupytext --to ipynb --update reaction_panel_prototype.py
 Focused local Strands Decider A/B smoke test:
 
 ```text
-A/B smoke passed: 10 members per variant on mps; battery categories unchanged.
+Sampled A/B smoke passed: 10 independent per-member draws per variant; model top choices and intensity scores valid.
 ```
 
 This used the existing reaction battery and confirmed both variants received the
@@ -109,15 +109,6 @@ The dev environment includes pinned Ruff and pre-commit dependencies. Install
 the Git hook with `uv run pre-commit install`.
 
 ```text
-$ uv run ruff check .
-All checks passed!
-
-$ uv run ruff format --check .
-16 files already formatted
-
-$ uv run pre-commit install
-pre-commit installed at .git/hooks/pre-commit
-
 $ uv run pre-commit validate-config
 <exit code 0; no output>
 
@@ -133,4 +124,13 @@ detect private key.......................................................Passed
 ruff (legacy alias)......................................................Passed
 ruff format..............................................................Passed
 pytest...................................................................Passed
+
+$ uv run ruff check .
+All checks passed!
+
+$ uv run ruff format --check .
+16 files already formatted
+
+$ uv run pre-commit install
+pre-commit installed at .git/hooks/pre-commit
 ```

@@ -78,6 +78,9 @@ selection are observed; the experience band is derived; the display label,
 generic archetype label, and fixed card are generated; attitudes and motivations
 are unknown. Public aggregate descriptions similarly label the experience band
 as derived, the count as observed, and the fixed-claim description as generated.
+On re-poll, each member's reaction is sampled independently from that member's
+model probabilities; the argmax is displayed separately. These probabilities
+are not calibrated human-reaction estimates.
 
 ### Aggregate writing aid
 

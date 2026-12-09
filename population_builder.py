@@ -6,6 +6,7 @@ import argparse
 import csv
 import hashlib
 import json
+import math
 import re
 import sys
 from collections import Counter
@@ -121,6 +122,34 @@ def _has_linkedin_selection(value: str | None) -> bool:
         return False
     assert value is not None
     return LINKEDIN_OPTION in {option.strip() for option in value.split(";")}
+
+
+def sample_categorical(probabilities: dict[str, float], draw: float) -> str:
+    """Draw one option from a probability map using an explicit uniform draw."""
+    if not probabilities:
+        raise ValueError("A categorical distribution must contain at least one option")
+    if not math.isfinite(draw) or not 0 <= draw < 1:
+        raise ValueError("The sampling draw must be finite and in [0, 1)")
+    if any(
+        not math.isfinite(probability) or probability < 0
+        for probability in probabilities.values()
+    ):
+        raise ValueError("Categorical probabilities must be finite and non-negative")
+
+    total = sum(probabilities.values())
+    if total <= 0:
+        raise ValueError("Categorical probabilities must have a positive sum")
+
+    threshold = draw * total
+    cumulative = 0.0
+    last_positive_option = ""
+    for option, probability in probabilities.items():
+        if probability > 0:
+            last_positive_option = option
+        cumulative += probability
+        if threshold < cumulative:
+            return option
+    return last_positive_option
 
 
 def _experience_band(years: Decimal) -> str:
