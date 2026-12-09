@@ -134,3 +134,19 @@ $ uv run ruff format --check .
 $ uv run pre-commit install
 pre-commit installed at .git/hooks/pre-commit
 ```
+
+## GitHub Actions
+
+The `Quality checks` workflow ran on PR #2 at commit `1896f26` and passed:
+
+```text
+https://github.com/nonvisual/people_sim/actions/runs/48347970954
+
+Check lockfile                         passed
+Install test and quality tools         passed
+Run pre-commit checks and data-free tests passed
+Ensure checks did not modify tracked files passed
+```
+
+CI installs only the development tool group; survey data and model weights are
+not downloaded.
