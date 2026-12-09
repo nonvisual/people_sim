@@ -72,6 +72,8 @@ passing unless they were actually run.
 - Run `uv run pre-commit run --all-files` before delivery. The pinned hooks
   include Ruff lint/format, file-hygiene checks, and pytest; install them for
   future commits with `uv run pre-commit install`.
+- GitHub Actions runs these data-free checks for pull requests and pushes to
+  `main`; do not add respondent data or model weights to CI.
 - For focused Python checks, use `uv run ruff check .` and
   `uv run ruff format --check .`.
 - Regenerate the aggregate report and local 10-member panel, when relevant,

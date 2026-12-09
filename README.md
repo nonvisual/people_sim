@@ -82,7 +82,9 @@ uv run pre-commit run --all-files
 ```
 
 The hooks run Ruff lint/formatting, file-hygiene checks, and the pytest suite
-before commits.
+before commits. GitHub Actions runs the same data-free checks on pull requests
+and pushes to `main`; CI installs only the test/quality dependency group and
+does not download survey data or model weights.
 
 ## Project records
 
