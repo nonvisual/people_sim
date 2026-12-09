@@ -6,15 +6,17 @@
 #
 # What this notebook implements:
 # - **Strands Decider 2B** (`strands-decider-2B-hobson-v21`) on Apple Silicon — one forward
-#   pass per member, no text generation
+#   pass per member; the reaction model does not generate text
 # - One **question battery** per member: `choice` (gut reaction), `noul` (would engage),
-#   `score` (intensity)
-# - A hand-written **10-member panel** (German developer audience — the flagship panel from
-#   the doc, at toy scale)
+#   `score` (intensity); re-polls sample each member's reaction probabilities
+# - A **10-member local panel** sampled reproducibly from the pinned 2026
+#   Stack Overflow survey cohort (Germany, developer role, positive professional
+#   experience, and reported LinkedIn use for technology-related purposes)
 # - **A/B delta map** between two wordings of the same announcement
 #
-# What it deliberately does NOT implement (see last cell): anchors, panel extraction,
-# verbatim LLM voices, calibration. Outputs are **reaction maps, not behavior predictions**.
+# The respondent-level source and sampled panel stay local and are excluded from Git.
+# The panel is self-selected survey data, not a representative LinkedIn audience.
+# Outputs are **reaction maps, not behavior predictions**.
 
 # %% [markdown]
 # ## Setup — chart style and the decider engine
@@ -26,11 +28,17 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import torch
+from IPython.display import display
 from matplotlib import font_manager
 from matplotlib.colors import LinearSegmentedColormap
-
 from strands_decider.infer import load_engine
 from strands_decider.schema import ChoiceQuestion, NoulQuestion, ScoreQuestion
+
+from population_builder import (
+    load_panel,
+    run_ab_with_fixed_panel,
+    sample_categorical,
+)
 
 # Validated reference palette (dataviz skill): categorical slot 1, diverging blue/red,
 # sequential blue ramp, ink/grid roles.
@@ -53,7 +61,8 @@ plt.rcParams.update(
         "figure.facecolor": PAL["surface"],
         "axes.facecolor": PAL["surface"],
         "font.family": "sans-serif",
-        "font.sans-serif": [f for f in ("Helvetica Neue", "Arial") if f in _have] + ["DejaVu Sans"],
+        "font.sans-serif": [f for f in ("Helvetica Neue", "Arial") if f in _have]
+        + ["DejaVu Sans"],
         "text.color": PAL["ink"],
         "axes.edgecolor": PAL["baseline"],
         "axes.labelcolor": PAL["ink2"],
@@ -88,119 +97,17 @@ engine.ask(
 print(f"warm-up battery in {time.time() - t0:.1f}s")
 
 # %% [markdown]
-# ## The panel — 10 members
+# ## The panel — 10 locally generated members
 #
-# Hand-written persona cards in the shape the real product would extract from corpora:
-# who they are, what they read, what sets them off. **Grounding grade: D** — this is a
-# mental model typed by hand, not extracted from an owned corpus. In the real product
-# these cards come with source snippets and anchor scores; here they are honest fictions.
+# This panel is sampled from the pinned 2026 public results using the documented filters.
+# Run `uv run python population_builder.py --write-panel` first. The resulting
+# respondent-level panel is local-only; its profiles are not committed.
 #
-# The audience: German developers reading a product announcement (the flagship panel
-# from the design doc, scaled down to toy size).
+# Only directly reported role and a derived coarse work-experience band are included.
+# Unknown attitudes, motivations, and feed exposure are not invented.
 
 # %%
-PANEL = [
-    {
-        "name": "Marek",
-        "archetype": "The Skeptic",
-        "card": (
-            "Senior backend engineer, 15 years in, Rust and Postgres at a logistics company. "
-            "Has survived every hype cycle: SOA, microservices, blockchain, no-code. Default "
-            "assumption: marketing lies until proven otherwise. Notices weasel words like "
-            "AI-powered and revolutionary. Respects benchmarks, source code, and admissions "
-            "of trade-offs. Comments mainly to debunk."
-        ),
-    },
-    {
-        "name": "Jonas",
-        "archetype": "The Pragmatist",
-        "card": (
-            "Mid-career full-stack developer at a mid-size SaaS, TypeScript and Python. Ships "
-            "features, evangelizes nothing. Picks boring technology his colleagues already know. "
-            "Mild FOMO, no time to chase tools. Reads changelogs, not launch posts. Tries "
-            "something new only if it kills a recurring chore."
-        ),
-    },
-    {
-        "name": "Elif",
-        "archetype": "The Platform Builder",
-        "card": (
-            "Platform engineer who runs the CI and watches the cloud budget. Allergic to "
-            "per-seat pricing that ignores usage. Cares about reliability, on-prem options, "
-            "vendor lock-in, exit paths. Slow to trust a new vendor; reads the security page "
-            "before the features page."
-        ),
-    },
-    {
-        "name": "Lena",
-        "archetype": "The Student",
-        "card": (
-            "CS masters student writing a thesis on LLM evaluation. Genuinely excited by new "
-            "models and papers; tries everything for a weekend and posts about it. Student "
-            "budget: loves free tiers and academic licenses. Slightly allergic to enterprise "
-            "sales language."
-        ),
-    },
-    {
-        "name": "Tobias",
-        "archetype": "The Consultant",
-        "card": (
-            "Freelance consultant writing AI-transformation decks for Mittelstand clients. "
-            "Lives on LinkedIn. Likes roadmaps, reference customers, and the phrase "
-            "enterprise-ready. Wants something he can put on a slide without being laughed "
-            "at. Unbothered by buzzwords; bothered by missing enterprise features."
-        ),
-    },
-    {
-        "name": "Ines",
-        "archetype": "The Indie Hacker",
-        "card": (
-            "Solo founder, bootstrapped, ships small products for euro-denominated revenue. "
-            "Hates subscriptions, especially per-seat. Loves one-time pricing, local-first "
-            "tools, and no-telemetry defaults. Buys tools that compound; refuses tools that "
-            "rent."
-        ),
-    },
-    {
-        "name": "Kwame",
-        "archetype": "The OSS Maintainer",
-        "card": (
-            "Maintains a 4k-star data library on evenings and weekends. Deep suspicion of "
-            "open-core: the useful part is always the paid part. Reads the LICENSE before "
-            "the README. Watches whether free tiers are real or demos. Publicly calls out "
-            "rug-pulls."
-        ),
-    },
-    {
-        "name": "Sandra",
-        "archetype": "The Engineering Manager",
-        "card": (
-            "Engineering manager of two squads, 14 people. Meets anything new with: what does "
-            "it cost, does it need a security review, does data leave the EU, who maintains "
-            "it when the vendor disappears. Reads announcements risk-first. Wants the boring "
-            "version with numbers in it."
-        ),
-    },
-    {
-        "name": "Dmitri",
-        "archetype": "The Data Engineer",
-        "card": (
-            "Data engineer building pipelines. Hates AI-powered as a description of an LLM "
-            "API call somewhere. Wants architecture diagrams and benchmark methodology. "
-            " distrusts vendor-run evals. Comments rarely, but precisely."
-        ),
-    },
-    {
-        "name": "Chris",
-        "archetype": "The Burned Out",
-        "card": (
-            "Nine years in, recently off a failed project, quietly job-hunting. Reads "
-            "announcements with tired cynicism: another thing I will be asked to migrate to. "
-            "Answers enthusiasm with sarcasm. Energy left for genuine time-savers; none for "
-            "rebrands."
-        ),
-    },
-]
+PANEL = load_panel()
 
 pd.DataFrame(PANEL)[["name", "archetype"]]
 
@@ -243,15 +150,27 @@ def battery():
 
 def render_state(member: dict, stimulus: str) -> str:
     return (
-        f"PERSONA: {member['card']}\n\n"
-        f"You are this person, scrolling a developer news feed. You see this post:\n\n"
+        f"SYNTHETIC SURVEY PROFILE: {member['card']}\n\n"
+        "Use only the stated survey attributes. Do not infer unstated traits, "
+        "attitudes, motivations, or biography. This is a hypothetical reaction "
+        "conditional on the supplied text, not an actual person's behavior or "
+        "knowledge of feed exposure. You see this post:\n\n"
         f"---\n{stimulus}\n---\n\n"
-        f"Answer as this person would, on gut reaction."
+        "Choose a hypothetical reaction using only the supplied attributes."
     )
 
 
-def run_test(stimulus: str, panel: list = PANEL) -> pd.DataFrame:
-    """Poll every panel member once; one decider pass per member."""
+def run_test(
+    stimulus: str,
+    panel: list | None = None,
+    seed: int | None = None,
+) -> pd.DataFrame:
+    """Poll each member and independently sample from that member's probabilities."""
+    panel = PANEL if panel is None else panel
+    sampling_seed = (
+        seed if seed is not None else int(np.random.SeedSequence().generate_state(1)[0])
+    )
+    rng = np.random.default_rng(sampling_seed)
     rows = []
     t0 = time.time()
     for m in panel:
@@ -259,12 +178,22 @@ def run_test(stimulus: str, panel: list = PANEL) -> pd.DataFrame:
         resp = engine.ask(state=render_state(m, stimulus), questions=battery())
         lat_ms = (time.perf_counter() - t_ask) * 1000
         a = resp.answers
+        reaction_probabilities = {
+            reaction: a["reaction"].probabilities.get(reaction, 0.0)
+            for reaction in REACTIONS
+        }
         rows.append(
             {
                 "member": m["name"],
                 "archetype": m["archetype"],
-                "reaction": a["reaction"].choice,
-                **{f"p_{r}": round(a["reaction"].probabilities.get(r, 0.0), 3) for r in REACTIONS},
+                "reaction": sample_categorical(
+                    reaction_probabilities, float(rng.random())
+                ),
+                "model_top_reaction": a["reaction"].choice,
+                **{
+                    f"p_{r}": round(a["reaction"].probabilities.get(r, 0.0), 3)
+                    for r in REACTIONS
+                },
                 "engage": round(a["engage"].noul, 2),
                 "intensity": round(a["intensity"].score, 2),
                 "confidence": round(a["reaction"].confidence, 2),
@@ -272,7 +201,10 @@ def run_test(stimulus: str, panel: list = PANEL) -> pd.DataFrame:
             }
         )
     dt = time.time() - t0
-    print(f"polled {len(panel)} members in {dt:.1f}s ({dt / len(panel) * 1000:.0f} ms/member)")
+    print(
+        f"polled {len(panel)} members in {dt:.1f}s "
+        f"({dt / len(panel) * 1000:.0f} ms/member; sample seed {sampling_seed})"
+    )
     return pd.DataFrame(rows)
 
 
@@ -341,10 +273,22 @@ STIMULUS_B = (
     " cheating.\n\nLet's revolutionize how we optimize! "
 )
 
-df_a = run_test(STIMULUS_A)
-df_b = run_test(STIMULUS_B)
+df_a, df_b = run_ab_with_fixed_panel(
+    run_test,
+    STIMULUS_A,
+    STIMULUS_B,
+    PANEL,
+)
 
-cols = ["member", "archetype", "reaction", "engage", "intensity", "confidence"]
+cols = [
+    "member",
+    "archetype",
+    "reaction",
+    "model_top_reaction",
+    "engage",
+    "intensity",
+    "confidence",
+]
 display(df_a[cols])
 display(df_b[cols])
 
@@ -353,34 +297,50 @@ display(df_b[cols])
 #
 # Two aggregates of the same measurement, and the gap between them matters:
 #
-# - **expected share** (bars) — the mean of every member's reaction probabilities. With
-#   flat per-member distributions this is the honest aggregate.
-# - **hardened counts** (printed below the chart) — each member collapsed to their single
-#   top reaction.
+# - **expected share** (bars) — the mean of every member's reaction probabilities.
+# - **sampled counts** (printed below the chart) — one independent draw per member
+#   from their reaction probabilities; the table also shows each model top choice.
 #
-# When confidence is low, hardened counts can look unanimous (10/10 the same reaction)
-# while the expected shares stay spread — the unanimity is an artifact of the argmax,
-# not a property of the panel. The heatmap below shows the full per-member surface.
-# (Reaction map, not a behavior prediction; grade-D panel.)
+# Sampled counts can vary on each poll and can still be unanimous by chance. They are
+# illustrative draws, not calibrated evidence; the heatmap shows the model probabilities.
+# (Exploratory reaction map; not a behavior prediction or validated audience result.)
 
 # %%
 probs = [f"p_{r}" for r in REACTIONS]
-share_a = (df_a[probs].mean().set_axis(REACTIONS) * 100)
+share_a = df_a[probs].mean().set_axis(REACTIONS) * 100
 
 fig, ax = plt.subplots(figsize=(7.2, 2.9))
-ax.bar(share_a.index, share_a.values, color=PAL["blue"], width=0.58,
-       edgecolor=PAL["surface"], linewidth=1.5)
+ax.bar(
+    share_a.index,
+    share_a.values,
+    color=PAL["blue"],
+    width=0.58,
+    edgecolor=PAL["surface"],
+    linewidth=1.5,
+)
 for i, v in enumerate(share_a.values):
     if v > 0.5:
-        ax.annotate(f"{v:.0f}%", (i, v), xytext=(0, 3), textcoords="offset points",
-                    ha="center", fontsize=10, fontweight="bold", color=PAL["ink"])
+        ax.annotate(
+            f"{v:.0f}%",
+            (i, v),
+            xytext=(0, 3),
+            textcoords="offset points",
+            ha="center",
+            fontsize=10,
+            fontweight="bold",
+            color=PAL["ink"],
+        )
 ax.set_title("Reaction distribution — Stimulus A (expected share of panel)")
 ax.set_ylabel("expected share (%)")
 ax.set_ylim(0, max(10, share_a.max() + 7))
 ax.tick_params(axis="x", labelsize=9.5)
 plt.show()
 
-print("hardened top-reaction counts:", df_a["reaction"].value_counts().to_dict())
+print("sampled reaction counts:", df_a["reaction"].value_counts().to_dict())
+print(
+    "model top-choice counts:",
+    df_a["model_top_reaction"].value_counts().to_dict(),
+)
 print(f"mean choice confidence: {df_a.confidence.mean():.0%}")
 
 # %%
@@ -388,13 +348,22 @@ fig, ax = plt.subplots(figsize=(7.2, 4.8))
 mat = df_a[[f"p_{r}" for r in REACTIONS]].to_numpy()
 im = ax.imshow(mat, cmap=cmap_seq, vmin=0, vmax=1, aspect="auto")
 ax.set_xticks(range(len(REACTIONS)), REACTIONS, fontsize=9.5)
-ax.set_yticks(range(len(df_a)), [f"{m} — {a}" for m, a in zip(df_a.member, df_a.archetype)],
-              fontsize=9)
+ax.set_yticks(
+    range(len(df_a)),
+    [f"{m} — {a}" for m, a in zip(df_a.member, df_a.archetype, strict=True)],
+    fontsize=9,
+)
 for i in range(mat.shape[0]):
     for j in range(mat.shape[1]):
         v = mat[i, j]
-        ax.annotate(f"{v:.2f}", (j, i), ha="center", va="center", fontsize=8,
-                    color="#ffffff" if v > 0.6 else PAL["ink"])
+        ax.annotate(
+            f"{v:.2f}",
+            (j, i),
+            ha="center",
+            va="center",
+            fontsize=8,
+            color="#ffffff" if v > 0.6 else PAL["ink"],
+        )
 ax.grid(False)
 cbar = fig.colorbar(im, ax=ax, fraction=0.03, pad=0.02)
 cbar.set_label("P(reaction)", fontsize=9, color=PAL["ink2"])
@@ -406,7 +375,7 @@ plt.show()
 # ## The A/B delta map — what moved when the wording changed
 #
 # Deltas of **expected share** (probability mass, percentage points), so a wording change
-# that shifts each member's distribution — without flipping anyone's top reaction — still
+# that shifts each member's distribution — without flipping anyone's model top choice — still
 # shows up here. Blue = gained share going from A to B, red = lost share. n=10 means
 # these deltas are directional, not significant — at the real panel size (500–2,000)
 # the same chart is the product's core view.
@@ -417,25 +386,53 @@ delta_engage = (df_b["engage"].mean() - df_a["engage"].mean()) * 100
 delta_intensity = df_b["intensity"].mean() - df_a["intensity"].mean()
 
 fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.2, 3.1), width_ratios=[3, 1])
-colors = [PAL["blue"] if d > 0 else PAL["red"] if d < 0 else PAL["muted"] for d in delta_share]
-ax1.bar(delta_share.index, delta_share.values, color=colors, width=0.58,
-        edgecolor=PAL["surface"], linewidth=1.5)
+colors = [
+    PAL["blue"] if d > 0 else PAL["red"] if d < 0 else PAL["muted"] for d in delta_share
+]
+ax1.bar(
+    delta_share.index,
+    delta_share.values,
+    color=colors,
+    width=0.58,
+    edgecolor=PAL["surface"],
+    linewidth=1.5,
+)
 for i, v in enumerate(delta_share.values):
     if v != 0:
-        ax1.annotate(f"{v:+.0f}", (i, v), xytext=(0, 3 if v > 0 else -11),
-                     textcoords="offset points", ha="center", fontsize=9,
-                     fontweight="bold", color=PAL["ink"])
+        ax1.annotate(
+            f"{v:+.0f}",
+            (i, v),
+            xytext=(0, 3 if v > 0 else -11),
+            textcoords="offset points",
+            ha="center",
+            fontsize=9,
+            fontweight="bold",
+            color=PAL["ink"],
+        )
 ax1.axhline(0, color=PAL["baseline"], linewidth=1)
 ax1.set_title("Change in reaction share, B vs A (pp)")
 span = max(10, np.ceil(max(abs(delta_share.values)) / 10) * 10 + 10)
 ax1.set_ylim(-span, span)
 ax1.tick_params(axis="x", labelsize=9)
 
-ax2.bar([0], [delta_engage], color=PAL["blue"] if delta_engage > 0 else PAL["red"],
-        width=0.45, edgecolor=PAL["surface"], linewidth=1.5)
-ax2.annotate(f"{delta_engage:+.0f} pp", (0, delta_engage),
-             xytext=(0, 3 if delta_engage > 0 else -11), textcoords="offset points",
-             ha="center", fontsize=9, fontweight="bold", color=PAL["ink"])
+ax2.bar(
+    [0],
+    [delta_engage],
+    color=PAL["blue"] if delta_engage > 0 else PAL["red"],
+    width=0.45,
+    edgecolor=PAL["surface"],
+    linewidth=1.5,
+)
+ax2.annotate(
+    f"{delta_engage:+.0f} pp",
+    (0, delta_engage),
+    xytext=(0, 3 if delta_engage > 0 else -11),
+    textcoords="offset points",
+    ha="center",
+    fontsize=9,
+    fontweight="bold",
+    color=PAL["ink"],
+)
 ax2.axhline(0, color=PAL["baseline"], linewidth=1)
 ax2.set_title("Would-engage")
 ax2.set_xticks([])
@@ -444,8 +441,10 @@ ax2.set_ylim(min(0, delta_engage) - 6, max(0, delta_engage) + 8)
 fig.tight_layout()
 plt.show()
 
-print(f"mean intensity: A={df_a.intensity.mean():.2f}  B={df_b.intensity.mean():.2f} "
-      f"({delta_intensity:+.2f} on 0–3 scale)")
+print(
+    f"mean intensity: A={df_a.intensity.mean():.2f}  B={df_b.intensity.mean():.2f} "
+    f"({delta_intensity:+.2f} on 0–3 scale)"
+)
 
 # %% [markdown]
 # ## Extremes — the members worth listening to
@@ -499,7 +498,9 @@ def poll_latencies(stimulus: str, rounds: int = 1) -> np.ndarray:
     return np.array(lats)
 
 
-first = np.concatenate([poll_latencies(s) for s in NOVEL_STIMULI])  # 30 first-touch calls
+first = np.concatenate(
+    [poll_latencies(s) for s in NOVEL_STIMULI]
+)  # 30 first-touch calls
 repoll = poll_latencies(STIMULUS_A, rounds=3)  # same states, polled again
 
 
@@ -529,15 +530,17 @@ scale_df = pd.DataFrame(
     }
 )
 display(scale_df)
-print(f"one 10-member poll: {first[:10].sum() / 1000:.1f}s first / {repoll[:10].sum() / 1000:.1f}s re-poll")
+print(
+    f"one 10-member poll: {first[:10].sum() / 1000:.1f}s first / {repoll[:10].sum() / 1000:.1f}s re-poll"
+)
 
 # %% [markdown]
 # ## Optional: live re-poll
 #
-# The product's core gesture — edit the wording, watch the distribution move. Works when
-# the notebook runs interactively: edit the text, press the button, the panel re-polls in
-# a few seconds. (In the static, executed copy of this notebook the widget renders but
-# nothing is clickable.)
+# Edit the wording and press the button to draw one reaction independently for each
+# fixed panel member from that member's model probabilities. The profile/panel stays
+# the same; sampled counts can change on each reroll. The underlying probabilities
+# remain visible in the output table. The widget requires an interactive notebook.
 
 # %%
 try:
@@ -554,20 +557,37 @@ try:
             df = run_test(box.value)
             counts = df["reaction"].value_counts().reindex(REACTIONS, fill_value=0)
             fig, ax = plt.subplots(figsize=(7.2, 2.6))
-            ax.bar(counts.index, counts.values, color=PAL["blue"], width=0.58,
-                   edgecolor=PAL["surface"], linewidth=1.5)
+            ax.bar(
+                counts.index,
+                counts.values,
+                color=PAL["blue"],
+                width=0.58,
+                edgecolor=PAL["surface"],
+                linewidth=1.5,
+            )
             for i, v in enumerate(counts.values):
                 if v > 0:
-                    ax.annotate(str(v), (i, v), xytext=(0, 3), textcoords="offset points",
-                                ha="center", fontsize=10, fontweight="bold", color=PAL["ink"])
-            ax.set_title("Live reaction distribution")
+                    ax.annotate(
+                        str(v),
+                        (i, v),
+                        xytext=(0, 3),
+                        textcoords="offset points",
+                        ha="center",
+                        fontsize=10,
+                        fontweight="bold",
+                        color=PAL["ink"],
+                    )
+            ax.set_title("Re-rolled reactions (one independent draw per member)")
+            ax.set_ylabel("sampled member count")
             plt.show()
             display(df[cols])
 
     button.on_click(on_click)
     display(W.VBox([box, button, out]))
 except ImportError:
-    print("ipywidgets not available — edit STIMULUS_A/STIMULUS_B and re-run the cells above.")
+    print(
+        "ipywidgets not available — edit STIMULUS_A/STIMULUS_B and re-run the cells above."
+    )
 
 # %% [markdown]
 # ## What this prototype does not do (yet)
@@ -577,8 +597,9 @@ except ImportError:
 #
 # - **Anchors** — no (stimulus → known reaction) pairs, no Brier scoring, no breakage
 #   warnings when a persona is edited. This panel cannot be wrong in a detectable way yet.
-# - **Grounding** — grade-D personas typed by hand; no corpus extraction, no source
-#   snippets, no reweighting to marginals.
+# - **Grounding limits** — profiles use selected survey attributes, but the
+#   self-selected survey is not representative and supplies no reaction truth or
+#   reweighting to a German developer population.
 # - **Verbatims** — no LLM speaks for extreme members.
 # - **Scale** — 10 members; the cost model says 500–2,000 is the real tier and still
 #   seconds-fast locally.

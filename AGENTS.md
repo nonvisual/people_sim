@@ -44,8 +44,14 @@ proposal has been implemented; record a decision before resolving the conflict.
 - The Stack Overflow Germany Parquet file is respondent-level data. It is
   excluded by `data/.gitignore` and must remain local; **never add it to Git,
   upload it, or push it to the remote**.
-- Read `data/README.md` before using or deriving data. Use only fields needed
-  for the task and respect the source license and attribution requirements.
+- The Stack Overflow Developer Survey 2026 response CSV and schema, any
+  row-level extracts, and the sampled panel under `data/generated/` are also
+  local-only and ignored by Git. Never commit, upload, or push them.
+- Before deriving or regenerating the 2026 panel, read `data/README.md` and
+  verify the pinned source and schema checksums with `population_builder.py`.
+  Use only its explicit field allowlist and documented cohort filters.
+- Read `data/README.md` before using or deriving any data. Use only fields
+  needed for the task and respect the source license and attribution terms.
 - Do not add row-level source identifiers, direct quotes, or personal/sensitive
   survey answers to persona cards or generated artifacts without a specific,
   documented need and a review of privacy and reuse terms.
@@ -57,19 +63,33 @@ proposal has been implemented; record a decision before resolving the conflict.
 
 ## Tests and verification
 
-There is no established automated test suite in the current project snapshot.
-Do not report tests as passing unless they were actually run.
+The project has a data-free pytest suite under `tests/`. Do not report tests as
+passing unless they were actually run.
 
 - Set up or refresh the environment with `uv sync`.
+- Run the automated suite with `uv run pytest -q`. Tests use synthetic data and
+  do not need the survey files or local model.
+- Run `uv run pre-commit run --all-files` before delivery. The pinned hooks
+  include Ruff lint/format, file-hygiene checks, and pytest; install them for
+  future commits with `uv run pre-commit install`.
+- GitHub Actions runs these data-free checks for pull requests and pushes to
+  `main`; do not add respondent data or model weights to CI.
+- For focused Python checks, use `uv run ruff check .` and
+  `uv run ruff format --check .`.
+- Regenerate the aggregate report and local 10-member panel, when relevant,
+  with `uv run python population_builder.py --render-archetypes --write-panel`.
+  This requires the checksum-verified local source and schema, the pinned local
+  Ollama model, and a running `ollama serve`; raw inputs and the generated panel
+  remain untracked.
 - Run the current notebook with
   `uv run jupyter lab reaction_panel_prototype.ipynb`. The first run may
   download model weights; do not launch a full model run unless it is relevant
   to the task.
 - Regenerate the notebook from its Python source with:
   `uvx jupytext reaction_panel_prototype.py --to ipynb`
-- If automated tests are added, use pytest, declare any required development
-  dependency, and document the test command. Run the focused tests and the full
-  suite when practical.
+- Keep tests data-free with synthetic fixtures; declare required development
+  dependencies with uv and document the test command. Run focused tests and the
+  full suite when practical.
 - For documentation-only changes, review links, paths, and consistency with
   the inspected code and files.
 
@@ -78,13 +98,14 @@ Do not report tests as passing unless they were actually run.
 Update the project records in the same change set as relevant work:
 
 - **`STATUS.md`**: update when implementation state, known breakages, or the
-  immediate next milestone changes. Keep it a concise snapshot, not a daily
-  journal.
+  immediate next milestone changes. Keep it very concise (about 10–15 lines):
+  current state, key limitations, and next milestone only.
 - **`DECISIONS.md`**: append a dated entry for a material product, data,
-  architecture, privacy, licensing, or methodology decision. State the
-  decision, rationale, alternatives considered, and consequences. Do not
-  silently rewrite or remove earlier decisions; supersede them with a new
-  entry.
+  architecture, privacy, licensing, or methodology decision. Keep entries
+  brief (usually under 20 lines), covering the decision, rationale,
+  alternatives, and consequences. Put detailed methods, counts, and proof in
+  the relevant project documentation or implementation plan. Do not silently
+  rewrite or remove earlier decisions; supersede them with a new entry.
 - **`AGENTS.md`**: update when the actual stack, repository conventions,
   verification workflow, or agent-maintenance rules change.
 
@@ -132,21 +153,26 @@ unavailable, report the limitation rather than silently skipping that stage.
    invent or imply a check passed if it was not run.
 7. After the pull request exists, ask a different, independent review agent to
    review the issue, committed plan, proof in the pull request, and code diff.
-   The reviewer must not implement or modify the change. Have it post a review
-   comment on the pull request with an explicit **PASS** or **NOT PASS** verdict,
-   whether each issue requirement is met, whether the proof supports that
-   conclusion, and any findings with severity and file/line references. A
-   PASS requires no unresolved blocking findings and evidence for the
-   requirements; otherwise report NOT PASS.
+   The reviewer must not implement or modify the change. Give it only the
+   narrowly scoped verification commands in
+   `.opencode/agents/pr-reviewer.md`; it should run data-free tests and
+   read-only checks when available, and report when local data, hardware, or
+   credentials prevent a check. Have it post a PR comment with an explicit
+   **PASS** or **NOT PASS** verdict, requirement-by-requirement results, proof
+   sufficiency, and findings with severity and file/line references. A PASS
+   requires no unresolved blocking findings and evidence for the requirements.
 8. For a NOT PASS result or any blocking finding, address the findings, rerun
    affected checks, update the pull request proof, and request a fresh
    independent review. Do not describe the issue as complete while required
    proof or review findings remain unresolved.
 
 If Git hosting access, credentials, a suitable agent, or required information
-is unavailable, stop at that boundary, explain what is blocked, and do not
-pretend the issue was retrieved, a pull request was opened, or a review was
-posted. Never push respondent-level data.
+is unavailable, stop at that boundary and explain what is blocked. If the
+independent reviewer can produce its review but cannot post because its
+subagent session lacks GitHub write access, the coordinator may post that exact
+review text using its own authenticated integration, clearly stating that the
+coordinator posted on the reviewer’s behalf. Never claim the reviewer posted
+it directly. If neither can post, say so. Never push respondent-level data.
 
 ## Git and remote operations
 
